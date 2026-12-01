@@ -4,8 +4,8 @@
     python -m pfj pick "<patient folder path>" --image    only save an image of the current/proposed points
 
 Each point set is a straight row of 4 evenly spaced points with 3 handles (two ends + the
-middle, which moves the whole row). It starts from an automatic proposal, or from the points
-saved last time. The patellar tendon and the VI start and end exactly on the rows
+middle, which moves the whole row). It starts from the automatic proposal, from the MRI
+(Slicer) points of the patient folder, or from the points saved last time (asked at the start). The patellar tendon and the VI start and end exactly on the rows
 (soft_tissue: geometry: points) and are rebuilt every time a handle is released. Save with the S key: the points are written as
 Slicer-style .fcsv files in <patient folder>/picked_points/<SET>/, and pfj_case.yaml is pointed to
 them. The original Slicer folders are not touched; delete the `points:` lines in
@@ -108,25 +108,37 @@ def build_preview(pts, bones, cfg, geometry="points"):
     return soft_tissue.build(sorted_pts, bones["patella"], bones["tibia"], bones["femur_cart"], p)
 
 
-def proposals_rows(bones, cfg):
-    """Proposals for geometry: points - the rows sit exactly where the ST.m construction
-    (from the rule-based proposals) starts and ends the tendon and the VI:
-      INFPAT / TIBTUB = patella / tibia end of the tendon, SUPPAT / RF = patella / proximal
-      end of the VI. 4 points evenly spaced between the first and last strand."""
-    raw = proposals(bones, cfg.get("picking"))
+def rows_from_points(raw, bones, cfg, what="proposed"):
+    """Rows for geometry: points from landmark points used the ST.m way (automatic proposals or
+    MRI/Slicer points): the rows sit exactly where the ST.m construction starts and ends the
+    tendon and the VI (INFPAT / TIBTUB = patella / tibia end of the tendon, SUPPAT / RF =
+    patella / proximal end of the VI), 4 points evenly spaced between the first and last
+    strand. Saving them unchanged therefore gives (nearly) the same tendon and VI as the
+    ST.m construction from those points."""
     try:
         st = build_preview(raw, bones, cfg, geometry="stm")
     except Exception as e:                    # unusual anatomy: start from the plain rows
-        print("  note: the ST.m construction failed on the proposed points (%s); starting from "
-              "the rule-based rows instead - check them in the window" % e)
-        rows = {k: v.copy() for k, v in raw.items()}
+        print("  note: the ST.m construction failed on the %s points (%s); starting from "
+              "those rows directly - check them in the window" % (what, e))
+        rows = {k: np.asarray(v, float).copy() for k, v in raw.items() if k in SETS}
         p = cfg["soft_tissue"]                # VI end as ST.m: RF + raise (up) + shift (back)
         rows["RF"][:, 2] += p.get("raise_muscle_new", 10.0)
         rows["RF"][:, 1] += p.get("vi_ap_shift") if p.get("vi_ap_shift") is not None else 10.0
         return rows
     ends = {"INFPAT": st["tendon"][:, 0], "TIBTUB": st["tendon"][:, -1],
             "SUPPAT": st["vi"][:, 0], "RF": st["vi"][:, -1]}
-    return {k: np.linspace(v[0], v[-1], 4) for k, v in ends.items()}
+    # best-fit straight row through all strand ends (closer to ST.m than first-to-last)
+    return {k: np.linspace(*soft_tissue.row_ends(v), 4) for k, v in ends.items()}
+
+
+def proposals_rows(bones, cfg):
+    """Automatic rows: rule-based proposals on the segmentations, turned into rows."""
+    return rows_from_points(proposals(bones, cfg.get("picking")), bones, cfg)
+
+
+def mri_rows(mri, bones, cfg):
+    """Rows from the MRI (Slicer) points of the patient folder."""
+    return rows_from_points(mri, bones, cfg, what="MRI")
 
 
 def auto_points(bones, cfg):
@@ -264,14 +276,14 @@ def image(cfg, pts, path, previous=None, size=(1500, 900)):
     pl.subplot(0, 0)
     legend = [["%s" % s, COLORS[s]] for s in SETS] + [["tendon", "#7b3f00"], ["VI", "#b8860b"]]
     if previous:
-        legend.append(["previous (Slicer)", "#333333"])
+        legend.append(["MRI points (Slicer)", "#333333"])
     pl.add_legend(legend, bcolor="white", size=(0.22, 0.25))
     pl.screenshot(path)
     pl.close()
     return path
 
 
-def interactive(cfg, start, previous=None, _test=False):
+def interactive(cfg, start, previous=None, _test=False, start_label="the automatic proposal"):
     """Each row (RF, INFPAT, SUPPAT, TIBTUB) has 3 handles: the two ends (width and
     orientation) and the middle (moves the whole row). The 4 points of a row are always
     evenly spaced on the straight line between its ends. Tendon/VI rebuilt on release."""
@@ -279,7 +291,7 @@ def interactive(cfg, start, previous=None, _test=False):
     bones = load_bones(cfg)
     M = meshes(cfg)
     trees = {b: (cKDTree(bones[b]), bones[b]) for b in ("patella", "tibia")}
-    prop = proposals_rows(bones, cfg)
+    prop = {k: np.asarray(v, float).copy() for k, v in start.items()}   # RESET target
     ends = {s: [np.array(e) for e in soft_tissue.row_ends(start[s])] for s in SETS}
     order = [(s, k) for s in SETS for k in ("a", "b", "mid")]
     pl = pv.Plotter(window_size=(1400, 950), off_screen=_test,
@@ -372,11 +384,13 @@ def interactive(cfg, start, previous=None, _test=False):
                                       size=34, color_on=color, color_off=color)
         pl.add_text(label, position=(60, y + 6), font_size=11)
     button(save, "SAVE points", 90, "green")
-    button(reset, "RESET to the automatic proposal", 40, "grey")
+    button(reset, "RESET to the starting points (%s)" % start_label, 40, "grey")
     legend = [[s, COLORS[s]] for s in SETS] + [["tendon", "#7b3f00"], ["VI", "#b8860b"]]
     if previous:
-        legend.append(["previous (Slicer)", "#333333"])
+        legend.append(["MRI points (Slicer)", "#333333"])
     pl.add_legend(legend, bcolor="white", size=(0.16, 0.2), loc="upper left")
+    pl.add_text("Start: %s.  Already good? Just click SAVE." % start_label,
+                position="lower_right", font_size=10)
     pl.add_text("Each row: drag an END sphere to change width/direction, the WHITE middle "
                 "sphere to move the whole row.\nTendon and VI start/end exactly on the rows "
                 "and update on release. Rotate: left-drag on empty space; zoom: wheel.",

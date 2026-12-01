@@ -336,8 +336,36 @@ def cmd_fix_penetration(case, a):
     print("\nCheck qc_model.png, then:  python -m pfj run \"%s\"" % case)
 
 
+def ask_start(saved, mri, cli):
+    """Where the landmark rows start from: automatic proposal, MRI points or last save."""
+    opts = [("auto", "automatic proposal on the segmentations")]
+    if mri:
+        opts.append(("mri", "MRI points (3D Slicer folders RF, INFPAT, SUPPAT, TIBTUB)"))
+    if saved:
+        opts.append(("saved", "the points saved last time (picked_points)"))
+    keys = [k for k, _ in opts]
+    if cli:
+        if cli not in keys:
+            raise SystemExit("--start %s is not available for this patient (available: %s)"
+                             % (cli, ", ".join(keys)))
+        return cli
+    if len(opts) == 1:
+        return "auto"
+    default = "saved" if saved else "mri"
+    print("Start the landmark rows from:")
+    for i, (k, text) in enumerate(opts, 1):
+        print("  %d  %s%s" % (i, text, "   [Enter]" if k == default else ""))
+    while True:
+        ans = input("Choose [1-%d]: " % len(opts)).strip()
+        if not ans:
+            return default
+        if ans.isdigit() and 1 <= int(ans) <= len(opts):
+            return keys[int(ans) - 1]
+
+
 def cmd_pick(case, a):
-    """Pick / edit the landmark points on the segmentations (3D window)."""
+    """Pick / check / edit the landmark rows on the segmentations (3D window), starting from
+    the automatic proposal, the MRI (Slicer) points or the points saved last time."""
     from . import picker
     try:
         import pyvista  # noqa: F401
@@ -347,18 +375,25 @@ def cmd_pick(case, a):
     cfg = config.load_case(case)
     bones = picker.load_bones(cfg)
     saved = picker.saved_points(cfg["case_dir"])
-    start = saved or picker.proposals_rows(bones, cfg)
-    previous = picker.slicer_points(cfg["case_dir"])
-    print("Starting from %s" % ("the points saved last time" if saved else "the automatic proposal"))
-    if previous:
-        print("Dark dots = the previous (Slicer) points %s" % sorted(previous))
+    mri = picker.slicer_points(cfg["case_dir"])
+    mri = mri if all(k in mri for k in picker.SETS) else {}
+    choice = ask_start(saved, mri, a.start)
+    if choice == "saved":
+        start, label = saved, "the points saved last time"
+    elif choice == "mri":
+        start, label = picker.mri_rows(mri, bones, cfg), "the MRI points"
+    else:
+        start, label = picker.proposals_rows(bones, cfg), "the automatic proposal"
+    print("Starting from %s" % label)
+    if mri:
+        print("Dark dots = the MRI (Slicer) points")
     if a.image:
         d = os.path.join(cfg["out_root"])
         os.makedirs(d, exist_ok=True)
-        path = picker.image(cfg, start, os.path.join(d, "points_preview.png"), previous)
+        path = picker.image(cfg, start, os.path.join(d, "points_preview.png"), mri or None)
         print("Image saved: %s" % path)
         return
-    picker.interactive(cfg, start, previous)
+    picker.interactive(cfg, start, mri or None, start_label=label)
 
 
 def cmd_sculpt(case, a):
@@ -414,6 +449,9 @@ def main(argv=None):
                     help="fix-pfcartilage: smooth only the patellar cartilage")
     ap.add_argument("--clearance", type=float, default=0.1,
                     help="fix-penetration: gap left after moving the patella (mm, default 0.1)")
+    ap.add_argument("--start", choices=["auto", "mri", "saved"],
+                    help="pick: start from the automatic proposal, the MRI points or the last "
+                         "save (otherwise asked)")
     ap.add_argument("--image", action="store_true",
                     help="pick: only save an image of the points (no window)")
     ap.add_argument("--odb", help="post: extract this .odb instead of the patient's jobs")

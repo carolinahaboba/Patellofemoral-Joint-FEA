@@ -73,29 +73,48 @@ bone–cartilage interface (as exported from the segmentation).
 
 ### 3.2 Landmark points
 * **Option A (MRI):** pick the 4 rows in 3D Slicer on the MRI and save them in the folders
-  above. Nothing else to do.
-* **Option B (no MRI):**
-  ```
-  python -m pfj pick "<patient folder path>"
-  ```
-  A 3D window opens with the bones (semi-transparent) and the cartilage, and 4 rows of points:
+  above (RF, INFPAT, SUPPAT, TIBTUB).
+* **Option B (no MRI):** nothing to prepare.
 
-  | Row | Marks |
-  |---|---|
-  | INFPAT | patella end of the patellar tendon |
-  | TIBTUB | tibia end of the patellar tendon |
-  | SUPPAT | patella end of the VI |
-  | RF | proximal end of the VI |
+Then, for both options, check (and if needed edit) the rows in 3D:
+```
+python -m pfj pick "<patient folder path>"
+```
+It first asks where the rows start from (only the available choices are shown; Enter = the
+one marked):
+```
+Start the landmark rows from:
+  1  automatic proposal on the segmentations
+  2  MRI points (3D Slicer folders RF, INFPAT, SUPPAT, TIBTUB)
+  3  the points saved last time (picked_points)
+```
+A 3D window opens with the bones (semi-transparent), the cartilage and 4 rows of points:
 
-  * The rows start from an automatic proposal, or from the points saved last time.
-  * Drag an **end** sphere to change a row's width or direction. Drag the **white middle**
-    sphere to move the whole row. The 4 points always stay on a straight line.
-  * The tendon and VI start and end exactly on the rows and are redrawn each time you
-    release a sphere. If option A points exist, they are shown as small dark dots.
-  * Click **SAVE**, then close the window. The points are saved in
-    `<patient folder>\picked_points\`, and the patient's `pfj_case.yaml` is set to use them.
+| Row | Marks |
+|---|---|
+| INFPAT | patella end of the patellar tendon |
+| TIBTUB | tibia end of the patellar tendon |
+| SUPPAT | patella end of the VI |
+| RF | proximal end of the VI |
 
-  `python -m pfj pick "<patient folder path>" --image` only saves a picture of the points.
+* The tendon and VI start and end exactly on the rows and are redrawn each time you release
+  a sphere.
+* **Starting from the MRI points**, the rows are placed where the MRI points put the tendon
+  and the VI, and the MRI points themselves are shown as small dark dots. If they are already
+  good, just click **SAVE**. The model is then practically the same as the one built directly
+  from the MRI points (tendon within about 1 mm on average, VI within 0.2 mm).
+* **To edit:** drag an **end** sphere to change a row's width or direction, or the **white
+  middle** sphere to move the whole row. The 4 points always stay on a straight line.
+  **RESET** goes back to the starting rows.
+* Click **SAVE**, then close the window. The rows are saved in
+  `<patient folder>\picked_points\` (your Slicer folders are not changed), and the patient's
+  `pfj_case.yaml` is set to use them.
+
+To skip the question, add `--start auto`, `--start mri` or `--start saved`.
+`python -m pfj pick "<patient folder path>" --image` only saves a picture of the rows.
+
+Without `pick`, `build` uses the MRI points directly (option A) with the original
+construction of the tendon and VI.
 
 ### 3.3 Mesh the femur and the patella
 ```
