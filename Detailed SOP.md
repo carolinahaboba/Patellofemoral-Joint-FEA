@@ -158,7 +158,7 @@ Notepad):
   ```
   Then `python -m pfj all "<patient folder path>" --variants Double`. The double-precision
   model goes to `pfj_out\Double\`, next to `pfj_out\NoTTO\`. If the file already has a
-  `variant_defs:` line (e.g. from `matchmanual`), add only the `Double:` block under it,
+  `variant_defs:` line (e.g. from another variant), add only the `Double:` block under it,
   indented by 2 spaces.
 
 The Command Prompt shows `double=both` in the Abaqus command line when double precision is
@@ -181,10 +181,6 @@ files is printed:
 | `peak_track.csv` | per frame: flexion angle and position of the patella's peak pressure |
 
 Column details: `docs\OUTPUT_CSV.md`.
-
-**Further analysis** (3 × 3 grids on patella and trochlea, tables per frame and per 15°
-band, GIF, 15° window figures, comparisons between models) is in the separate repository
-**PFJ-FEA-RushPostProcessing**, which reads these CSV files.
 
 ---
 
@@ -211,22 +207,9 @@ Each patient folder gets a small text file `pfj_case.yaml`. It holds the knee si
 setting changed for that patient (variants, picked points, troubleshooting fixes). Open it
 with Notepad. Delete a line to go back to the default.
 
-## 7. Validation against a model built by hand (optional)
-To check the pipeline against a model of the same patient assembled by hand in Abaqus/CAE:
-```
-python -m pfj matchmanual "<patient folder path>" --manual "<hand-built Job-####.inp>"
-python -m pfj all "<patient folder path>" --variants HandMatch
-python -m pfj post "<patient folder path>" --odb "<hand-built Job-####.odb>"
-```
-`matchmanual` reads the hand-built job and creates the variant `HandMatch`. It uses the same
-tendon and VI nodes, patella position, femur axes, tibial plane and MPFL nodes, and prints
-what was adjusted by hand. `post --odb` extracts the hand-built model into
-`pfj_out\extracted\<odb name>\OUT\`. Compare the two with `python -m pfjpost compare` in
-PFJ-FEA-RushPostProcessing.
-
 ---
 
-## 8. Troubleshooting
+## 7. Troubleshooting
 * **Sculpt hangs after an ERROR:** press Ctrl + C (or close the window), then run
   `taskkill /F /IM psculpt.exe /IM sculpt.exe /IM mpiexec.exe`.
 * **"Point folder … not found":** the message lists the folders it found; rename the point
