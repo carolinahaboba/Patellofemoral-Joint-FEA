@@ -5,8 +5,7 @@
 PFJ-FEA turns the segmented bones and cartilage of a knee into a run-ready Abaqus/Explicit
 model of a squat (0–90° of knee flexion), runs it, and extracts the patellofemoral contact
 mechanics. It does this with a few commands, without manual work in Abaqus/CAE, Cubit or
-MATLAB. A model that took 1–2 hours of manual assembly is now built in minutes, the same way
-for every patient.
+MATLAB.
 
 <p align="center">
   <img src="docs/workflow.svg" alt="PFJ-FEA workflow: patient inputs, landmarks in 3D, hexahedral meshes, model assembly, Abaqus simulation, contact results" width="900">
@@ -24,12 +23,10 @@ for every patient.
 * **Patient-specific geometry:** hexahedral bone and cartilage meshes (Coreform Sculpt),
   rigid bodies with their own mass and inertia, and a femur coordinate system from the bony
   epicondyles.
-* **Soft tissue:** patellar tendon and quadriceps (VI) membranes, plus the medial
-  patellofemoral ligament (MPFL). They are attached either at landmarks picked on the MRI,
-  or at landmarks placed on the segmentations with a built-in 3D picker, so no MRI is needed.
-* **Automatic rules for every manual choice:** epicondyles, MPFL attachments, and a tibial
-  plane tangent to both condyles. Each rule is documented, and each can be overridden per
-  patient.
+* **Soft tissue:** patellar tendon and quadriceps membrane, plus the medial patellofemoral
+  ligament (MPFL). If an MRI with good sequence quality is available, the attachment
+  landmarks can be picked on it and used directly. Otherwise they are placed on the
+  segmentations with the built-in 3D picker, so no MRI is needed.
 * **Quality control:** a QC image and a build report for every model, and plausibility
   warnings for unusual geometry.
 * **Troubleshooting tools:** commands for the typical failures of explicit contact models
@@ -40,31 +37,34 @@ for every patient.
 ## Verification
 
 The pipeline was built from a manual workflow (segmentation → MATLAB → Cubit → Abaqus/CAE),
-which had been validated against cadaver experiments. It was checked against models of the
-same knees built by hand:
+which had been validated against cadaver experiments (Haboba, Turinske et al., in
+submission; contact: carolina.haboba@hotmail.com). It was checked against models of the same
+knees built by hand:
 
-* **Same inputs, same model:** when the pipeline is given the choices made by hand (soft
-  tissue, femur axes, tibial plane, MPFL), it reproduces the hand-built model. The 0–90°
-  means of contact force, area, mean, p95 and maximum pressure agree within 1 %, every 15°
-  window within 5 %, and the curves correlate with r ≥ 0.96.
-* **Soft-tissue construction:** identical to the original MATLAB implementation (node
-  positions within 0.0001 mm).
+* **Same inputs, same model, same outputs:** when the pipeline is given the choices made by
+  hand (soft tissue, femur axes, tibial plane, MPFL), it reproduces the hand-built model. The
+  0–90° means of contact force, area, mean, p95 and maximum pressure agree within 1 %, every
+  15° window within 5 %, and the curves correlate with r ≥ 0.96.
+* **Soft tissue:** identical to the original MATLAB implementation (node positions within
+  0.0001 mm).
 * **Mass properties and reference points:** identical to the hand-built models.
 
-The comparisons also showed that hand adjustments of a few millimetres (quadriceps position,
-femur axes) change contact area and pressures by up to about 25 %. That is the main reason to
-replace them with fixed, documented rules.
+The comparisons also showed that the contact results are sensitive to the assembly choices,
+such as the soft-tissue attachments and the femur axes. The pipeline therefore makes these
+choices with fixed, documented rules, the same way for every patient.
 
 ## Requirements
 
-| | Tested with |
-|---|---|
-| Operating system | Windows |
-| Abaqus | Abaqus/Explicit 2024 (`abq2024`) |
-| Meshing | Coreform Sculpt 2023.8, Microsoft MPI |
-| Python | 3.8 or newer (any distribution, e.g. WinPython; not the Abaqus Python) |
-| Python packages | numpy, scipy, matplotlib, pillow (`requirements.txt`); pyvista for the 3D picker |
-| Other | Git for Windows |
+| | Tested with | Licence / how to get it |
+|---|---|---|
+| Operating system | Windows | commercial (Microsoft) |
+| Abaqus | Abaqus/Explicit 2024 (`abq2024`) | **commercial licence** (Dassault Systèmes SIMULIA). Universities usually have a licence server: ask your IT or research-computing team for access and the installer. |
+| Meshing | Coreform Sculpt 2023.8 (part of Coreform Cubit) | **commercial licence** (Coreform). Academic licences are available: see coreform.com or ask your institution. |
+| MPI for Sculpt | Microsoft MPI | open source / free: download "Microsoft MPI" from Microsoft's website and install `msmpisetup.exe` |
+| Python | 3.8 or newer (any distribution, e.g. WinPython; not the Abaqus Python) | open source: python.org or winpython.github.io |
+| Python packages | numpy, scipy, matplotlib, pillow; pyvista for the 3D picker | open source: installed with `python -m pip install -r requirements.txt` (and `pyvista`), see [Install](#1-install-once-per-computer) |
+| Git | Git for Windows | open source: git-scm.com, or the installer from github.com/git-for-windows/git/releases |
+| Landmarks on the MRI (optional) | 3D Slicer | open source: slicer.org |
 
 ## Quick start
 
@@ -81,17 +81,19 @@ Each step is explained below.
 
 # Procedure (step by step)
 
-All commands go in a **Command Prompt** (Start → `cmd`) on the computer with Abaqus.
+All commands go in a **Command Prompt** (Start → `cmd`) on a computer that meets the
+[requirements](#requirements).
 
 ### With or without MRI landmark points
-The patellar tendon and the quadriceps (VI) are attached at 4 landmark rows (RF, INFPAT,
-SUPPAT, TIBTUB). They can be defined in two ways:
+The patellar tendon and the quadriceps membrane are attached at 4 landmark rows: the
+quadriceps (RF), inferior patella (INFPAT), superior patella (SUPPAT) and tibial tubercle
+(TIBTUB) attachment points. They can be defined in two ways:
 
 | | **A. MRI landmark points** (3D Slicer) | **B. Points on the segmentations** (`pick`) |
 |---|---|---|
 | Needs | the MRI and 3D Slicer | only the segmentations (STL) |
 | Tendon / quadriceps attachments | read from the patient's own soft tissue | proposed by fixed rules from the bone shape; can be adjusted by hand |
-| Personalisation | patient-specific soft tissue | patient-specific bones and cartilage; soft tissue only approximately patient-specific |
+| Personalisation | patient-specific bones and cartilage, and patient-specific soft-tissue attachment points (landmarks); the soft tissue itself is idealised | patient-specific bones and cartilage; attachment points estimated from the bone shape (approximately patient-specific); the soft tissue itself is idealised |
 
 The choice affects the results. The contact area and pressures depend strongly on where the
 soft tissue is attached. In validation models, hand adjustments of a few millimetres (the
@@ -168,15 +170,16 @@ A 3D window opens with the bones (semi-transparent), the cartilage and 4 rows of
 |---|---|
 | INFPAT | patella end of the patellar tendon |
 | TIBTUB | tibia end of the patellar tendon |
-| SUPPAT | patella end of the VI |
-| RF | proximal end of the VI |
+| SUPPAT | patella end of the quadriceps membrane |
+| RF | proximal end of the quadriceps membrane |
 
-* The tendon and VI start and end exactly on the rows and are redrawn each time you release
-  a sphere.
+* The tendon and the quadriceps membrane start and end exactly on the rows and are redrawn
+  each time you release a sphere.
 * **Starting from the MRI points**, the rows are placed where the MRI points put the tendon
-  and the VI, and the MRI points themselves are shown as small dark dots. If they are already
-  good, just click **SAVE**. The model is then practically the same as the one built directly
-  from the MRI points (tendon within about 1 mm on average, VI within 0.2 mm).
+  and the quadriceps membrane, and the MRI points themselves are shown as small dark dots. If
+  they are already good, just click **SAVE**. The model is then practically the same as the
+  one built directly from the MRI points (tendon within about 1 mm on average, quadriceps
+  membrane within 0.2 mm).
 * **To edit:** drag an **end** sphere to change a row's width or direction, or the **white
   middle** sphere to move the whole row. The 4 points always stay on a straight line.
   **RESET** goes back to the starting rows.
@@ -187,7 +190,7 @@ A 3D window opens with the bones (semi-transparent), the cartilage and 4 rows of
 To skip the question, add `--start auto`, `--start mri` or `--start saved`.
 `python -m pfj pick "<patient folder path>" --image` only saves a picture of the rows.
 Without `pick`, `build` uses the MRI points directly (option A) with the original
-construction of the tendon and VI.
+construction of the tendon and the quadriceps membrane.
 
 ### 3.3 Mesh the femur and the patella
 ```
@@ -206,7 +209,7 @@ is saved. Output in `<patient folder>\pfj_out\NoTTO\`:
 | File | Content |
 |---|---|
 | `Job-<name>.inp` | the complete Abaqus/Explicit model, ready to run |
-| `qc_model.png` | **check it before running**: tendon, VI, MPFL, epicondyles, femur axes, tibial plane and its contact points on the condyles |
+| `qc_model.png` | **check it before running**: tendon, quadriceps membrane, MPFL, epicondyles, femur axes, tibial plane and its contact points on the condyles |
 | `build_report.txt` | side, landmark source, masses, inertias, axes, MPFL nodes, plane, warnings |
 
 **Optional – open the model in Abaqus/CAE** (to check it, or to run it from CAE):
@@ -360,7 +363,7 @@ result and image files, so patient data stays on the lab computers. The only dat
 ```
 pfj/                Python package (no Abaqus needed)
   pipeline.py         build: soft tissue, landmarks, assembly, QC figure, report
-  soft_tissue.py      patellar tendon + quadriceps (VI)
+  soft_tissue.py      patellar tendon + quadriceps membrane
   mesh.py             bone / cartilage parts, surfaces, mass properties
   landmarks.py        epicondyles, femur coordinate system, MPFL nodes, tibial plane
   assemble.py         writes the Abaqus job
