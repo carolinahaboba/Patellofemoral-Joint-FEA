@@ -1,17 +1,17 @@
 """Pick the soft-tissue landmark points on the segmentations (no MRI needed).
 
-    python -m pfj pick <case>            interactive 3D window (pyvista)
-    python -m pfj pick <case> --image    only save an image of the current/proposed points
+    python -m pfj pick "<patient folder path>"            interactive 3D window (pyvista)
+    python -m pfj pick "<patient folder path>" --image    only save an image of the current/proposed points
 
 Each point set is a straight row of 4 evenly spaced points with 3 handles (two ends + the
 middle, which moves the whole row). It starts from an automatic proposal, or from the points
 saved last time. The patellar tendon and the VI start and end exactly on the rows
 (soft_tissue: geometry: points) and are rebuilt every time a handle is released. Save with the S key: the points are written as
-Slicer-style .fcsv files in <case>/picked_points/<SET>/, and pfj_case.yaml is pointed to
+Slicer-style .fcsv files in <patient folder>/picked_points/<SET>/, and pfj_case.yaml is pointed to
 them. The original Slicer folders are not touched; delete the `points:` lines in
 pfj_case.yaml to use them again.
 
-Proposal rules (defaults measured on the hand-picked points of 1389; all in `picking:`):
+Proposal rules (defaults measured on hand-picked points of a validation case; all in `picking:`):
   RF      row of 4 points, `rf_below_top` mm below the top of the femur segmentation and
           `rf_anterior` mm in front of the femur's anterior surface; width `rf_width` mm,
           centred on the patella (medio-laterally). Not snapped (RF is in the soft tissue).

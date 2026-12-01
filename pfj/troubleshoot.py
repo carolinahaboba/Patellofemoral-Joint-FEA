@@ -12,7 +12,7 @@ only used through their own commands, when a job fails (see docs/TROUBLESHOOTING
 Problems 1 and 2 come from a cartilage surface that is not smooth enough (segmentation
 steps, ridges, small bumps): Sculpt then makes badly shaped hexahedra there, and those
 elements collapse when they are squeezed in contact. The fix is applied to the geometry
-(STL), the original STL is kept in <case>/troubleshoot_backup/, and the patient is then
+(STL), the original STL is kept in <patient folder>/troubleshoot_backup/, and the patient is then
 meshed again (sculpt) and rebuilt. Only the articular side of the cartilage is smoothed: the
 cartilage-bone side is left exactly where it is.
 """

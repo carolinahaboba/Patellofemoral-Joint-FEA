@@ -5,16 +5,16 @@ import os
 import re
 
 DEFAULTS = {
-    "id": None,                 # default: STL name before _FEM-B (e.g. 138904641170)
+    "id": None,                 # default: STL name before _FEM-B (e.g. 123456_FEM-B.stl -> 123456)
     "side": None,               # "L" or "R". Asked at the start of the first run and saved here
-    "files": {                  # relative to the case folder; null = auto-detect
+    "files": {                  # relative to the patient folder; null = auto-detect
         "femur_bone_stl": None, "femur_cart_stl": None, "patella_bone_stl": None,
         "patella_cart_stl": None, "tibia_stl": None,
         "femur_mesh": None,     # femur_####.inp (Cubit export) or .e (Sculpt/epu)
         "patella_mesh": None,
         "template": None,       # null = pfj/data/template.inp (materials, amplitudes, contact props)
     },
-    "points": {                 # Slicer point folders (relative to the case folder)
+    "points": {                 # Slicer point folders (relative to the patient folder)
         "RF": "RF", "VI": "VI", "INFPAT": "INFPAT", "SUPPAT": "SUPPAT", "TIBTUB": "TIBTUB",
         "VM": "VM", "VL": "VL",
     },
@@ -47,7 +47,7 @@ DEFAULTS = {
     "picking": {},                     # overrides of the point proposals (see pfj/picker.py)
     "points_source": "folders",        # "folders" (Slicer / picked) or "proposal" (automatic)
     "mesh": {
-        "repair_articular": False,     # troubleshooting: `python -m pfj fixsurface <case>` sets it
+        "repair_articular": False,     # troubleshooting: set by  python -m pfj fixsurface
     },
     "patella": {
         "translate": None,             # troubleshooting: [x, y, z] mm, set by fix-penetration
@@ -92,7 +92,7 @@ DEFAULTS = {
         "AutoPoints": {"points_source": "proposal",    # landmark points = picker proposals,
                        "soft_tissue": {"geometry": "points"}},   # structures exactly on them
     },
-    "results": {"pf_cutoff_mm": 5.0, "group": "", "patient_label": None, "figures": True},
+    "results": {"patient_label": None},   # patient ID written in the CSVs (default P-<id>)
     "sculpt": {"sculpt": "sculpt", "epu": "epu", "processors": 14, "cell_size": 0.8,
                "mpiexec": r"C:\Program Files\Microsoft MPI\bin\mpiexec.exe"},
 }

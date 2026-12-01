@@ -1,91 +1,103 @@
 # PFJ-FEA
 
-Automated pipeline for patient-specific **patellofemoral joint** finite element models
-(Abaqus/Explicit squat, 0 → 90°).
+Automated pipeline for patient-specific finite element models of the **patellofemoral
+joint**. From the segmented femur, patella, tibia and cartilage it:
+* builds a run-ready Abaqus/Explicit model of a squat from 0 to 90° of knee flexion;
+* runs it;
+* extracts the contact results as CSV files.
 
-It replaces the manual parts of the lab SOP:
+Everything except Abaqus is Python; no manual Abaqus/CAE, Cubit or MATLAB work is needed.
 
-| SOP step | Before | Now |
+**Step-by-step procedure: [SOP_PIPELINE.md](SOP_PIPELINE.md).**
+
+## With or without MRI landmark points
+The patellar tendon and the quadriceps (VI) are attached at 4 landmark rows. They can be:
+* **A.** picked on the patient's **MRI** in 3D Slicer, so the soft-tissue attachments are
+  patient-specific; or
+* **B.** placed **on the segmentations** with the built-in 3D point picker
+  (`python -m pfj pick`), starting from automatic proposals. No MRI is needed, but the
+  soft-tissue attachments then follow fixed rules and are only approximately
+  patient-specific.
+
+The contact results depend strongly on these attachments, so use one option for a whole
+study and report which one (see the SOP).
+
+## What the pipeline does
+
+| Step | Command | Replaces (manual workflow) |
 |---|---|---|
-| Sculpt meshing | Cubit GUI tabs → PowerShell `sculpt` + `epu` | `python -m pfj sculpt <case>` (still needs the `.i` file from Cubit) |
-| Re-import `.e` in Cubit, block / sideset naming, "check block 1 is bone", export | by hand | **gone**: the `.e` is read directly, bone and cartilage are told apart by volume, all surfaces are rebuilt from the mesh |
-| Soft tissue (ST.m in MATLAB, folder pickers) | MATLAB | **Python port** that reproduces ST.m to 0.0001 mm; builds only the patellar tendon and VI |
-| Abaqus/CAE assembly (import, rename, copy objects, sections, delete solid bone, RPs, mass/inertia, femur CSYS, plane + clearance, wires, sets, rigid bodies, contact, steps, BCs, loads, outputs) | ~1–2 h of clicking | **automatic**: `python -m pfj build <case>` writes a run-ready `Job-####.inp` |
-| Run job, extraction scripts, GIF / 15° window figures, tables | by hand + Claude chats | `python -m pfj run <case>`, `python -m pfj post <case>` |
-| TTO model | separate manual model | `--variants NoTTO,TTO` |
+| Landmark points (option B) | `pick` | 3D Slicer on the MRI |
+| Hexahedral meshes of bone + cartilage | `sculpt` | Coreform Cubit GUI + Sculpt by hand |
+| Soft tissue (patellar tendon + VI) | inside `build` | MATLAB script |
+| Model assembly: parts, rigid bodies, mass and inertia, femur coordinate system, MPFL, tibial plane, contact, steps, loads, outputs | `build` | Abaqus/CAE, 1–2 h of clicking |
+| Run | `run` | Abaqus job submission |
+| Results as CSV files | `post` | extraction scripts by hand |
+| TTO model (tendon insertion 10 mm anterior) | `--variants TTO` | a second manual model |
 
-Still manual: segmentation, picking the landmark points in 3D Slicer, and (for now) the
-Sculpt `.i` file.
+Only the segmentation (and, for option A, the MRI landmark points) stays manual.
 
-## Install (once, on the Abaqus computer)
-
+## Install (once, on the computer with Abaqus)
 ```
 git clone https://github.com/carolinahaboba/PFJ-FEA.git
 cd PFJ-FEA
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m pip install pyvista            (optional: point picker)
 ```
-Any Python ≥ 3.8 works (not Abaqus' Python). Check with `python --version` in a Command
-Prompt. Abaqus' own Python is only used, automatically, for the result extraction.
+Python ≥ 3.8 (not the Abaqus Python, which is used automatically for the extraction).
+Needs Abaqus (command `abq2024`) and Coreform Sculpt; both can be changed in `pfj/config.py`.
 
-## One patient
-
-The case folder is the patient folder you already use (nothing in it is renamed):
-
+## Quick start
+The patient folder holds the STL files `<name>_FEM-B.stl`, `_FEM-C`, `_PAT-B`, `_PAT-C`,
+`_TIB-B` (and, for option A, the point folders `RF`, `INFPAT`, `SUPPAT`, `TIBTUB`).
 ```
-1389 patient/
-  ..._FEM-B.stl  ..._FEM-C.stl  ..._PAT-B.stl  ..._PAT-C.stl  ..._TIB-B.stl
-  RF/  INFPAT/  SUPPAT/  TIBTUB/                <- Slicer .fcsv points (VM/VL not needed)
-  femur_1389.inp  patella_1389.inp             <- Cubit export, or femur_1389.e / patella_1389.e
+python -m pfj pick   "<patient folder path>"     (option B only)
+python -m pfj sculpt "<patient folder path>"
+python -m pfj build  "<patient folder path>"     (asks LEFT/RIGHT once; check pfj_out\NoTTO\qc_model.png)
+python -m pfj run    "<patient folder path>"
+python -m pfj post   "<patient folder path>"     (CSV files in pfj_out\NoTTO\OUT)
 ```
+`python -m pfj all "<patient folder path 1>" "<patient folder path 2>" ...` builds, runs and
+extracts several patients in a row.
 
-```
-python -m pfj build "D:\PFJ PATIENTS\1389 patient"    # asks L/R once -> pfj_out\NoTTO\Job-1389.inp + qc_model.png
-python -m pfj run   "D:\PFJ PATIENTS\1389 patient"    # abq2024 job=Job-1389 ...
-python -m pfj post  "D:\PFJ PATIENTS\1389 patient"    # CSVs + GIF + 15° window figures -> pfj_out\results
-```
-`python -m pfj all <case> <case> ...` does build + run + post for several patients in a row.
+## Post-processing
+`post` ends with generic CSV files (columns: [docs/OUTPUT_CSV.md](docs/OUTPUT_CSV.md)). The
+Rush analyses are in a separate repository, **PFJ-FEA-RushPostProcessing**:
+* 3 × 3 grids on the patella and the trochlea;
+* tables per frame and per 15° band;
+* GIF and 15° window figures;
+* comparisons between models.
 
-`python -m pfj compare <case> --manual "<hand-built model folder>"` compares the automated model
-with a hand-built model of the same knee (curves, 15° bands, differences, correlation).
-
-**Always look at `pfj_out/qc_model.png` before running**: it shows the tendon, VI, MPFL wires,
-epicondyles, femur CSYS and tibial plane on the bones.
-
-If you want to see the model in Abaqus/CAE: `python -m pfj cae <case>` makes `model-1389.cae`.
-
-Add `--variants NoTTO,TTO` (or `variants: [NoTTO, TTO]` in `pfj_case.yaml`) to also build,
-run and analyse the TTO model. The Abaqus command is `abq2024` (change it in `pfj/config.py`
-or per case in `pfj_case.yaml` under `abaqus: command:`).
-
-**Short step-by-step: [SOP_PIPELINE.md](SOP_PIPELINE.md).**
-
-See [docs/WORKFLOW.md](docs/WORKFLOW.md) for the new step-by-step SOP,
-[docs/AUTOMATION_RULES.md](docs/AUTOMATION_RULES.md) for how every GUI click was turned into a
-rule, [docs/RESULTS_DEFINITIONS.md](docs/RESULTS_DEFINITIONS.md) for the result definitions
-[docs/MATLAB_PORT_NOTES.md](docs/MATLAB_PORT_NOTES.md) for ST.m details and
-[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for known Abaqus errors and their fixes.
+## Documentation
+* [SOP_PIPELINE.md](SOP_PIPELINE.md) – procedure, from installation to results.
+* [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) – known Abaqus errors, why they happen,
+  and the fix commands.
+* [docs/OUTPUT_CSV.md](docs/OUTPUT_CSV.md) – the CSV files.
+* [docs/AUTOMATION_RULES.md](docs/AUTOMATION_RULES.md) – how each manual step became a rule.
+* [docs/MATLAB_PORT_NOTES.md](docs/MATLAB_PORT_NOTES.md) – the soft-tissue construction.
 
 ## Patient data
-
-This repository is public. `.gitignore` blocks STL, fcsv, inp, cae, odb, images and every
-`pfj_out/` folder, so patient data stays on the lab computers. Only
-`pfj/data/template.inp` (materials + amplitudes, no patient data) is tracked.
+This repository is public and contains code only. `.gitignore` blocks STL, point, mesh,
+model, result and image files, so patient data stays on the lab computers. The only data
+file tracked is `pfj/data/template.inp`, which holds materials and amplitudes and no patient
+data.
 
 ## Layout
-
 ```
-pfj/            Python package (no Abaqus needed)
-  io.py           STL / fcsv / inp readers
-  soft_tissue.py  ST.m port (patellar tendon + VI, tibial plane points)
-  mesh.py         bone/cartilage classification, bone skin, surfaces, mass properties
-  landmarks.py    side, femur CSYS, MPFL nodes, plane placement
-  assemble.py     writes Job-####.inp
-  pipeline.py     runs everything, QC figure, report
-  results.py      tables (frames / cells / 15° bands) from the extraction CSVs
-  figures.py      GIF and 15° window figures
+pfj/              Python package (no Abaqus needed)
+  io.py             STL / point / mesh readers
+  soft_tissue.py    patellar tendon + VI, tibial plane points
+  mesh.py           bone / cartilage parts, surfaces, mass properties
+  landmarks.py      femur coordinate system, MPFL nodes, tibial plane
+  assemble.py       writes the Abaqus job
+  pipeline.py       build, QC figure, report
+  picker.py         3D landmark picker
+  troubleshoot.py   fix tools for failing jobs
+  match_manual.py   validation against a model built by hand
   data/template.inp
-abaqus/         scripts that run inside Abaqus Python
-  inp_to_cae.py   Job inp -> .cae
-  post/           result extraction (pfj_common, extract_grid_pressure, dump_pf_femur, ...)
-tests/          validation against a hand-built model
+abaqus/           scripts run with Abaqus Python (result extraction, inp -> cae)
+tests/            validation against a hand-built model
 ```
+
+## Contact
+Errors, questions or suggestions: Carolina Haboba, carolina.haboba@hotmail.com, or open an
+issue on GitHub.

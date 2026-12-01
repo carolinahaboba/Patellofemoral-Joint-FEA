@@ -1,6 +1,6 @@
 # ST.m → pfj/soft_tissue.py
 
-Validated on patient 1389: tendon and VI nodes equal the MATLAB `soft_tissue_1398.inp`
+Validated on a validation case: tendon and VI nodes equal the MATLAB `soft_tissue_####.inp`
 within 0.0001 mm (= MATLAB's printing precision), plane points identical.
 
 Kept exactly as ST.m (so new models are comparable with old ones); each can be changed in
@@ -12,7 +12,7 @@ Kept exactly as ST.m (so new models are comparable with old ones); each can be c
    `muscle_line_full_width: true` uses the full line.
 3. **Patella end of the VI** is 30–70 % of the fitted width (`width_scale: 0.7`).
 4. **Tibial plane points**: lowest point of one half of the cartilage + the two lowest of the
-   other half. Those two are usually neighbours (1 mm apart on 1389), so the plane tilt
+   other half. Those two are usually neighbours (about 1 mm apart), so the plane tilt
    depends on two almost identical points.
 5. The stray node 401 at (0,0,0) that ended up in the VI part is not written.
 

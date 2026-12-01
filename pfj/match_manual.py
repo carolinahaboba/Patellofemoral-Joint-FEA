@@ -9,7 +9,7 @@ reproduces its manual choices with the automatic pipeline (for validation):
   * MPFL attachment nodes (the mesh nodes closest to the hand-picked ones)
 Loads, connector stiffnesses, materials and contact are compared and differences printed.
 
-    python -m pfj matchmanual <case> --manual "<hand-built Job-####.inp>"
+    python -m pfj matchmanual "<patient folder path>" --manual "<hand-built Job-####.inp>"
 """
 import os
 import re
@@ -184,7 +184,7 @@ def match(cfg, manual_path):
                   "  [instance translated in CAE]" if pinst and pinst["t"].any() else ""))
     if np.median(df) > 0.05 or np.median(dp) > 0.05:
         rep.append("  WARNING: the hand-built femur/patella mesh is not the same mesh as the one "
-                   "in the case folder (residual > 0.05 mm) - the comparison mixes geometries")
+                   "in the patient folder (residual > 0.05 mm) - the comparison mixes geometries")
     if np.linalg.norm(tp - tf) > 0.01:
         var.setdefault("patella", {})["translate"] = [round(float(x), 4) for x in tp - tf]
 

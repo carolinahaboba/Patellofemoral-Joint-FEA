@@ -3,7 +3,7 @@
 This reproduces everything the SOP does by hand in Abaqus/CAE (parts, renaming, copy
 objects, sections, deleting the solid bone, reference points + inertia, femur CSYS, plane,
 wires, sets, rigid bodies, general contact, steps, BCs, loads, outputs) as text, in the
-same form CAE writes it for Job-1389.
+same form Abaqus/CAE writes it for a hand-built job.
 """
 import datetime
 

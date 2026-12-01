@@ -35,14 +35,14 @@ built by hand in Abaqus/CAE.
 
 ### What to do
 ```
-python -m pfj fixsurface <case>
-python -m pfj run <case>
+python -m pfj fixsurface "<patient folder path>"
+python -m pfj run "<patient folder path>"
 ```
 (add the same `--variants …` you used, e.g. `--variants NoTTO,TTO`).
 
 `fixsurface`:
 1. switches the repair on for this patient (it writes `mesh: repair_articular: true` in
-   `<case>\pfj_case.yaml`, so every later `build` / `all` for this patient keeps it);
+   `"<patient folder path>"\pfj_case.yaml`, so every later `build` / `all` for this patient keeps it);
 2. rebuilds the job(s). The faces at those spots are left out of the `CARTILAGEART` surface,
    repeating until the surface is clean. **Only the surface changes:** the cartilage
    elements, the mesh and everything else in the model stay the same;
@@ -96,19 +96,19 @@ Abaqus stops.
 
 **Check:**
 ```
-python -m pfj fix-condyles <case> --check-only
+python -m pfj fix-condyles "<patient folder path>" --check-only
 ```
 Prints the mesh quality of the femoral cartilage at the condyles: the minimum **scaled
 Jacobian** (1 = perfect cube, below 0.2 = poor, 0 or less = inverted), how many elements are
-below 0.2 / 0.1, and where the worst ones are. For reference, 1389, which runs fine, has a
+below 0.2 / 0.1, and where the worst ones are. For reference, a validation model that runs fine has a
 minimum of 0.24 and none below 0.2.
 
 **Fix:**
 ```
-python -m pfj fix-condyles <case>
-python -m pfj sculpt <case> --new-sculpt-inputs
-python -m pfj build  <case>
-python -m pfj run    <case>
+python -m pfj fix-condyles "<patient folder path>"
+python -m pfj sculpt "<patient folder path>" --new-sculpt-inputs
+python -m pfj build  "<patient folder path>"
+python -m pfj run    "<patient folder path>"
 ```
 `fix-condyles` smooths the femoral cartilage STL (`…_FEM-C.stl`) only:
 * in the lowest 8 mm of the cartilage along the femur z axis (the condyles that touch the
@@ -118,7 +118,7 @@ python -m pfj run    <case>
 
 It uses Taubin smoothing, which removes roughness without shrinking the shape. It prints how
 much the surface moved (normally a few hundredths to tenths of a mm). The original STL is
-copied once to `<case>\troubleshoot_backup\`. Then the femur is meshed again from the
+copied once to `"<patient folder path>"\troubleshoot_backup\`. Then the femur is meshed again from the
 smoothed STL.
 
 Options:
@@ -136,17 +136,17 @@ patellofemoral contact pressure.
 
 **Check:**
 ```
-python -m pfj fix-pfcartilage <case> --check-only
+python -m pfj fix-pfcartilage "<patient folder path>" --check-only
 ```
 Mesh quality of the whole patellar cartilage and of the femoral cartilage of the trochlea
 (the part in front of the epicondyles).
 
 **Fix:**
 ```
-python -m pfj fix-pfcartilage <case>
-python -m pfj sculpt <case> --new-sculpt-inputs
-python -m pfj build  <case>
-python -m pfj run    <case>
+python -m pfj fix-pfcartilage "<patient folder path>"
+python -m pfj sculpt "<patient folder path>" --new-sculpt-inputs
+python -m pfj build  "<patient folder path>"
+python -m pfj run    "<patient folder path>"
 ```
 Smooths the articular side of the patellar cartilage STL (`…_PAT-C.stl`) and of the
 trochlear part of the femoral cartilage STL (`…_FEM-C.stl`), the same way as problem 1. The
@@ -163,25 +163,25 @@ Options:
 **Why.** The patella and femur are placed exactly where they were in the MRI. If the
 segmented patellar cartilage and femoral cartilage overlap there, the model starts with the
 two bodies inside each other. The contact initialization (interference fit) can absorb a
-small overlap. For reference, 1389 starts with 0.26 mm of overlap and runs fine. A larger
+small overlap. For reference, a validation model that runs fine starts with 0.26 mm of overlap. A larger
 overlap makes Abaqus push the patella out violently at the start, and elements distort or the
 patella flies off.
 
 **Check:**
 ```
-python -m pfj fix-penetration <case> --check-only
+python -m pfj fix-penetration "<patient folder path>" --check-only
 ```
 Prints how many patellar articular nodes are inside the femoral cartilage, the deepest
 penetration (mm) and where.
 
 **Fix:**
 ```
-python -m pfj fix-penetration <case>
-python -m pfj run <case>
+python -m pfj fix-penetration "<patient folder path>"
+python -m pfj run "<patient folder path>"
 ```
 Moves the patella (bone + cartilage, as one piece) along the femur's anterior axis (y) in
 0.05 mm steps until no patellar node is inside the femoral cartilage, plus a 0.1 mm gap
-(`--clearance 0.2` for more). The shift is saved in `<case>\pfj_case.yaml` as
+(`--clearance 0.2` for more). The shift is saved in `"<patient folder path>"\pfj_case.yaml` as
 ```
 patella:
   translate: [x, y, z]

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Optional: turn the generated Job-####.inp into a .cae to inspect it in Abaqus/CAE.
 
-    abaqus cae noGUI=inp_to_cae.py -- Job-1389.inp model-1389.cae
-(`python -m pfj cae <case>` runs this for you.)
+    abaqus cae noGUI=inp_to_cae.py -- Job-XXXX.inp model-XXXX.cae
+(`python -m pfj cae "<patient folder path>"` runs this for you.)
 """
 import os
 import sys

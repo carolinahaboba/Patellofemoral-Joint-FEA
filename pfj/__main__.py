@@ -1,31 +1,28 @@
-"""Command line:  python -m pfj <command> <case folder> [more case folders] [options]
+"""Command line:  python -m pfj <command> "<patient folder path>" [more patient folders] [options]
 
-  build    everything up to run-ready Job files (+ qc_model.png, build_report.txt)
+Main workflow
+  pick     (optional) pick / edit the landmark points on the segmentations (3D window)
+  sculpt   write the Sculpt inputs from the STLs and run Sculpt + epu (hexahedral meshes)
+  build    run-ready Abaqus job(s) (+ qc_model.png, build_report.txt)
   run      run the Abaqus job(s)
-  post     extraction scripts on the .odb + tables (CSV) + GIF + 15-degree window figures
+  post     extract the contact results from the .odb into CSV files (pfj_out/<variant>/OUT)
   all      build + run + post
-  sculpt   write the Sculpt inputs (.i + .diatom) from the STLs and run Sculpt + epu
-  softtissue   only the ST.m replacement (soft_tissue_####.inp + plane_####.inp)
-  cae      (optional) Job-####.inp -> model-####.cae to look at it in Abaqus/CAE
-  report   tables + figures from existing CSV folders (e.g. older patients), see --help
-  fixsurface  troubleshooting: Abaqus "...CARTILAGEART ... complex intersections and/or
-           discontinuous normals" error -> rebuild with the articular surface repaired
-  fix-condyles     troubleshooting 1: distorted femoral cartilage at the condyles (plane)
-  fix-pfcartilage  troubleshooting 2: distorted patellar/femoral cartilage elements
-  fix-penetration  troubleshooting 3: patella inside the femur at the start
-                   (all: add --check-only to only look; see docs/TROUBLESHOOTING.md)
-  pick     pick / edit the landmark points on the segmentations (3D window, needs pyvista)
-  matchmanual  validation: variant HandMatch = automatic model with the manual choices of a
-           hand-built job:  matchmanual <case> --manual "<hand-built Job-####.inp>"
-  compare  hand-built model vs automated model:  compare <case> --manual "<folder or .odb>"
+
+Other
+  softtissue   only the soft tissue (patellar tendon + VI), as the old MATLAB output files
+  cae          Job-####.inp -> model-####.cae, to look at the model in Abaqus/CAE
+  matchmanual  validation: rebuild a hand-built job's choices as variant HandMatch
+  fixsurface, fix-condyles, fix-pfcartilage, fix-penetration
+               troubleshooting, see docs/TROUBLESHOOTING.md
 
 Options
   --side L|R            knee side (asked at the start if not given and not in pfj_case.yaml)
-  --variants NoTTO,TTO  model variants (default: the case file, normally NoTTO only)
+  --variants NoTTO,TTO  model variants (default: the patient's pfj_case.yaml, normally NoTTO)
   --cpus 18             Abaqus CPUs (otherwise asked when run / all starts; Enter = 18)
+  --odb <file.odb>      post: extract any other .odb (e.g. a model built by hand)
 
-The knee side is always asked/confirmed at the very beginning and saved in the case's
-pfj_case.yaml, so it is asked only once per patient.
+Grids, tables, GIFs, 15-degree figures and model comparisons are in the separate repository
+PFJ-FEA-RushPostProcessing, which reads the CSV files written by `post`.
 """
 import argparse
 import json
@@ -149,24 +146,44 @@ def _has_csvs(folder):
 
 
 def cmd_post(case, a):
-    from . import results
-    folders, side, axes, last = {}, None, None, None
+    """Contact results -> CSV files. Default: every variant's job; --odb: any .odb."""
+    if a.odb:
+        cfg = config.load_case(case)
+        v = config.variant_cfg(cfg, variants_of(cfg, a.variants)[0])
+        odb = os.path.abspath(a.odb)
+        if not os.path.exists(odb):
+            raise SystemExit("ODB not found: %s" % odb)
+        name = os.path.splitext(os.path.basename(odb))[0]
+        work = os.path.join(v["out_root"], "extracted", name)
+        out = os.path.join(work, "OUT")
+        os.makedirs(work, exist_ok=True)
+        meta_p = os.path.join(v["out_dir"], "pfj_meta.json")
+        side = json.load(open(meta_p))["side"] if os.path.exists(meta_p) else (
+            str(cfg["side"]).upper() if str(cfg["side"]).upper() in ("L", "R") else None)
+        if side is None:
+            raise SystemExit("Knee side unknown: build the patient first or add --side L/R")
+        print("Extracting %s (the .odb is only read)" % odb)
+        pipeline.write_post_config(v, {"side": side}, os.path.join(work, "pfj_config.py"),
+                                   odb=odb, out_dir=out)
+        _extract(v, work)
+        _list_csvs(out)
+        return
     for v in each_variant(case, a):
-        out = v["out_dir"]
         if not a.skip_extract:
-            _extract(v, out)
-        meta = json.load(open(os.path.join(out, "pfj_meta.json")))
-        folders[v["variant"]] = os.path.join(out, "OUT")
-        side, axes, last = meta["side"], meta["femur_axes"], v
-    names = list(folders)
-    # NoTTO (+TTO) share pfj_out/results; any other set of variants gets its own folder so it
-    # never overwrites those tables
-    res = os.path.join(last["out_root"], "results" if set(names) <= {"NoTTO", "TTO"} and
-                       "NoTTO" in names else "results_" + "_".join(names))
-    print("Results for case %s -> %s" % (last["id"], res))
-    results.analyse(folders, side, pipeline.patient_label(last), res, femur_axes=axes,
-                    pf_cutoff_mm=last["results"]["pf_cutoff_mm"],
-                    make_figures=last["results"]["figures"], group=last["results"]["group"])
+            _extract(v, v["out_dir"])
+        _list_csvs(os.path.join(v["out_dir"], "OUT"))
+
+
+def _list_csvs(folder):
+    import glob
+    files = sorted(glob.glob(os.path.join(folder, "*.csv")))
+    print("\nCSV files in %s:" % folder)
+    for f in files:
+        with open(f) as fh:
+            n = sum(1 for _ in fh) - 1
+        print("  %-38s %8d rows" % (os.path.basename(f), n))
+    if not files:
+        print("  (none - check the messages above)")
 
 
 SCULPT_I = """$ Input file written by PFJ-FEA (same settings as the Cubit Sculpt panel of the SOP)
@@ -280,7 +297,8 @@ def cmd_fixsurface(case, a):
     print("Articular surface repair switched on for this case (saved in %s)" % path)
     for v in each_variant(case, a):
         pipeline.build(v)
-    print("\nNow run the job again:  python -m pfj run <case>   (same --variants if you used them)")
+    print('\nNow run the job again:  python -m pfj run "<patient folder path>"   '
+          '(same --variants if you used them)')
 
 
 def _ts_cfg(case, a):
@@ -325,15 +343,18 @@ def cmd_matchmanual(case, a):
         raise SystemExit('matchmanual needs --manual "<hand-built Job-####.inp>"')
     cfg = config.load_case(case)
     var, rep, _ = match_manual.match(cfg, a.manual)
-    print("Hand-built job %s compared with case %s:" % (a.manual, cfg["id"]))
+    print("Hand-built job %s compared with patient %s:" % (a.manual, cfg["id"]))
     for line in rep:
         print("  " + line)
     name = a.variant_name or "HandMatch"
     path = match_manual.write_variant(cfg["case_dir"], name, var)
     print("\nVariant %s written in %s" % (name, path))
-    print("Next:\n  python -m pfj all \"%s\" --variants %s\n  python -m pfj compare \"%s\" "
-          "--variants %s --manual \"<hand-built .odb, or pfj_out\\compare\\manual_OUT>\""
-          % (case, name, case, name))
+    print("Next:\n  python -m pfj all \"%s\" --variants %s\n"
+          "Then compare it with the hand-built model in PFJ-FEA-RushPostProcessing:\n"
+          "  python -m pfj post \"%s\" --odb \"<hand-built .odb>\"\n"
+          "  python -m pfjpost compare \"%s\" --variants %s --reference "
+          "\"%s\\pfj_out\\extracted\\<odb name>\\OUT\""
+          % (case, name, case, case, name, case))
 
 
 def cmd_pick(case, a):
@@ -361,97 +382,6 @@ def cmd_pick(case, a):
     picker.interactive(cfg, start, previous)
 
 
-def cmd_compare(case, a):
-    """Hand-built model (its .odb or its extraction CSVs) vs one or more automatic variants:
-    compare <case> --manual <...> [--variants NoTTO,HandMatch,AutoPoints]"""
-    from . import compare
-    if not a.manual:
-        raise SystemExit('compare needs --manual "<folder with the hand-built .odb or its CSVs>"')
-    cfg0 = config.load_case(case)
-    vs = []
-    for n in variants_of(cfg0, a.variants):
-        try:
-            vs.append(config.variant_cfg(cfg0, n))
-        except KeyError:                          # not defined any more, but results exist
-            if not os.path.isdir(os.path.join(cfg0["out_root"], n)):
-                raise
-            x = dict(config.variant_cfg(cfg0, "NoTTO"))
-            x.update(variant=n, out_dir=os.path.join(cfg0["out_root"], n),
-                     job="Job-%s_%s" % (cfg0["id"], n))
-            vs.append(x)
-    v = vs[0]
-    base = os.path.join(v["out_root"], "compare")          # hand-built extraction lives here
-    names = [x["variant"] for x in vs]
-    # automatic models: CSVs from `post`, or extract them now
-    autos = []
-    for x in vs:
-        meta_p = os.path.join(x["out_dir"], "pfj_meta.json")
-        if not os.path.exists(meta_p):
-            raise SystemExit("%s not found: build / run variant %s first" % (meta_p, x["variant"]))
-        out = os.path.join(x["out_dir"], "OUT")
-        if not _has_csvs(out):
-            if not os.path.exists(os.path.join(x["out_dir"], x["job"] + ".odb")):
-                raise SystemExit("No results for variant %s: run  python -m pfj run "
-                                 "--variants %s  first" % (x["variant"], x["variant"]))
-            _extract(x, x["out_dir"])
-        autos.append(("Auto" if x["variant"] == "NoTTO" else x["variant"], out, x))
-    for item in (a.add or []):                         # models from other folders
-        if "=" not in item:
-            raise SystemExit('--add needs  Name=<folder>, e.g. --add "AutoAuto=C:\\...\\case_2"')
-        name, _, folder = item.partition("=")
-        folder = os.path.abspath(folder.strip().strip('"'))
-        cands = [folder, os.path.join(folder, "OUT"),
-                 os.path.join(folder, "pfj_out", "NoTTO", "OUT")]
-        hit = next((c for c in cands if _has_csvs(c)), None)
-        if hit is None:
-            raise SystemExit("No extraction CSVs for %s in %s (looked in %s). Run  python -m pfj "
-                             "post  on that folder first." % (name, folder, ", ".join(cands)))
-        autos.append((name.strip(), hit, v))
-        names.append(name.strip())
-    cmp_dir = base if names == ["NoTTO"] else os.path.join(base, "_".join(names))
-    os.makedirs(cmp_dir, exist_ok=True)
-    meta = json.load(open(os.path.join(v["out_dir"], "pfj_meta.json")))
-
-    # hand-built model: CSV folder (as-is) or .odb (extracted with the same scripts/settings)
-    m = os.path.abspath(a.manual)
-    if os.path.isdir(m) and _has_csvs(m):
-        manual = m
-    elif os.path.isdir(os.path.join(m, "OUT")) and _has_csvs(os.path.join(m, "OUT")):
-        manual = os.path.join(m, "OUT")
-    else:
-        odb = _pick_odb(m)
-        if odb is None:
-            raise SystemExit("No .odb and no extraction CSVs (peak_track*.csv) in %s" % m)
-        manual = os.path.join(base, "manual_OUT")
-        if a.skip_extract and _has_csvs(manual):
-            print("Using the hand-built CSVs extracted before:", manual)
-        else:
-            work = os.path.join(base, "manual_extract")
-            os.makedirs(work, exist_ok=True)
-            print("Hand-built model:", odb, "(the .odb is only read, nothing is written next to it)")
-            pipeline.write_post_config(v, {"side": meta["side"]},
-                                       os.path.join(work, "pfj_config.py"),
-                                       odb=odb, out_dir=manual)
-            _extract(v, work)
-    for name, folder, x in [("hand-built", manual, v)] + autos:
-        if _n_contact_rows(folder) == 0:
-            print("\nThe %s model has NO contact pressure on the cartilage surfaces read by the "
-                  "extraction (patella_contact_raw.csv is empty)." % name)
-            work = (os.path.join(base, "manual_extract") if name == "hand-built"
-                    else x["out_dir"])
-            if os.path.exists(os.path.join(work, "pfj_config.py")):
-                _inspect(v, work)
-            raise SystemExit("Stopped. Send Claude the file %s"
-                             % os.path.join(work, "inspect_contacts.txt"))
-    print("Comparing  Manual = %s" % manual)
-    for n, folder, _ in autos:
-        print("           %-6s = %s" % (n, folder))
-    compare.compare_many([("Manual", manual)] + [(n, f) for n, f, _ in autos], meta["side"],
-                         pipeline.patient_label(v), cmp_dir, femur_axes=meta["femur_axes"],
-                         pf_cutoff_mm=v["results"]["pf_cutoff_mm"], group=v["results"]["group"],
-                         make_figures=v["results"]["figures"])
-
-
 def cmd_sculpt(case, a):
     cfg = config.load_case(case)
     sc = cfg["sculpt"]
@@ -475,39 +405,26 @@ def cmd_cae(case, a):
 
 
 COMMANDS = {"build": cmd_build, "run": cmd_run, "post": cmd_post, "sculpt": cmd_sculpt,
-            "softtissue": cmd_softtissue, "cae": cmd_cae, "compare": cmd_compare,
+            "softtissue": cmd_softtissue, "cae": cmd_cae,
             "fixsurface": cmd_fixsurface, "fix-condyles": cmd_fix_condyles,
             "fix-pfcartilage": cmd_fix_pfcartilage, "fix-penetration": cmd_fix_penetration,
             "matchmanual": cmd_matchmanual, "pick": cmd_pick}
 NEEDS_SIDE = {"build", "softtissue", "all", "fixsurface", "fix-penetration"}
 
 
-def cmd_report(a):
-    """Tables + figures from existing CSV folders (no Abaqus)."""
-    from . import results
-    folders = {}
-    for item in a.cases:
-        name, _, path = item.partition("=") if "=" in item else ("NoTTO", "", item)
-        folders[name] = path
-    if not a.side:
-        raise SystemExit("report needs --side L or R")
-    out = a.out or os.path.join(list(folders.values())[0], "results")
-    results.analyse(folders, a.side.upper(), a.patient or "P", out, group=a.group or "",
-                    patella_flip={"auto": "auto", "yes": True, "no": False}[a.patella_flip])
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m pfj", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=list(COMMANDS) + ["all", "report"])
-    ap.add_argument("cases", nargs="+", help="case folder(s); for report: [VARIANT=]csv_folder")
+    ap.add_argument("command", choices=list(COMMANDS) + ["all"])
+    ap.add_argument("cases", nargs="+", metavar="patient_folder_path",
+                    help="path of the patient folder(s), in quotes")
     ap.add_argument("--side", choices=["L", "R", "l", "r"])
     ap.add_argument("--variants", help="comma separated, e.g. NoTTO,TTO")
     ap.add_argument("--cpus", type=int, help="run/all: Abaqus CPUs (otherwise asked)")
     ap.add_argument("--new-sculpt-inputs", action="store_true",
                     help="sculpt: rewrite femur/patella .i + .diatom even if they exist")
     ap.add_argument("--skip-extract", action="store_true",
-                    help="post: CSVs already exist in pfj_out/<variant>/OUT, only make results")
+                    help="post: only list the CSV files already extracted")
     ap.add_argument("--check-only", action="store_true",
                     help="fix-*: only report (mesh quality / penetration), change nothing")
     ap.add_argument("--iterations", type=int, default=10,
@@ -521,18 +438,9 @@ def main(argv=None):
     ap.add_argument("--image", action="store_true",
                     help="pick: only save an image of the points (no window)")
     ap.add_argument("--variant-name", help="matchmanual: name of the variant (default HandMatch)")
-    ap.add_argument("--manual", help="compare: folder (or .odb) of the hand-built model")
-    ap.add_argument("--add", action="append",
-                    help='compare: extra model from another folder, "Name=<case or CSV folder>" '
-                         "(can be repeated)")
-    ap.add_argument("--patient", help="report: patient label")
-    ap.add_argument("--group", help="report: group label shown on the figures")
-    ap.add_argument("--out", help="report: output folder")
-    ap.add_argument("--patella-flip", choices=["auto", "yes", "no"], default="auto",
-                    help="report: old CSVs may have mirrored patella columns (default: detect)")
+    ap.add_argument("--manual", help="matchmanual: the hand-built Job-####.inp")
+    ap.add_argument("--odb", help="post: extract this .odb instead of the patient's jobs")
     a = ap.parse_args(argv)
-    if a.command == "report":
-        return cmd_report(a)
     if a.side and len(a.cases) > 1:
         raise SystemExit("--side applies to one case at a time")
     # the knee side is settled first, for every case, before any long step starts

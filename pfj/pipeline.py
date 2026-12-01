@@ -71,9 +71,9 @@ def build_model(cfg):
     log("  Insall-Salvati ratio (ST.m estimate): %.2f" % soft["insall_salvati"])
 
     if not f["femur_mesh"] or not f["patella_mesh"]:
-        raise FileNotFoundError("femur/patella meshes not found: put femur_%s.inp/.e and "
-                                "patella_%s.inp/.e in the case folder (see docs/WORKFLOW.md, "
-                                "step 1)" % (cfg["id"], cfg["id"]))
+        raise FileNotFoundError("femur/patella meshes not found (femur_%s.e, patella_%s.e): run  "
+                                "python -m pfj sculpt  on this patient folder first"
+                                % (cfg["id"], cfg["id"]))
     log("Meshes")
     rep = bool(cfg.get("mesh", {}).get("repair_articular"))
     if rep:

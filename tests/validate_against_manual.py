@@ -1,6 +1,6 @@
 """Compare the automatic build of a case with a hand-built Abaqus job of the same patient.
 
-    python tests/validate_against_manual.py "<case folder>" "<case folder>/Job-1389.inp"
+    python tests/validate_against_manual.py "<patient folder path>" "<patient folder path>/Job-XXXX.inp"
 
 Checks: tendon/VI nodes, RP positions, masses, femur CSYS and plane orientation.
 """
