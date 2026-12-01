@@ -41,6 +41,7 @@ DEFAULTS = {
         "medial_epicondyle": None,     # [x,y,z] to override the automatic landmark
         "lateral_epicondyle": None,
         "anterior_point": None,        # default: patella centre (COM)
+        "epicondyle_min_cart_dist": 3.0,   # epicondyles only on bone >= this far from cartilage
         "axes": None,                  # {x: [..], y: [..]} use these axes directly (e.g. the
                                        # *Transform line of a hand-built model); z = x cross y
     },
@@ -53,6 +54,8 @@ DEFAULTS = {
         "translate": None,             # troubleshooting: [x, y, z] mm, set by fix-penetration
     },
     "plane": {
+        "method": "condyles",          # tangent to both condyles (lowest cartilage points);
+                                       # "stm" = through the 3 ST.m points (older models)
         "gap": 0.0,                    # mm between plane and lowest femoral cartilage node
         "half_length": [80.0, 82.5],
         "point": None, "normal": None,  # validation: exact plane of a hand-built job   # profile extent (mm) behind / in front of the cartilage centre

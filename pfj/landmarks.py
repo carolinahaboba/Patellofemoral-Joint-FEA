@@ -25,15 +25,35 @@ def medial_dir(side):
     return LPS_RIGHT.copy() if side == "L" else -LPS_RIGHT
 
 
-def epicondyles(bone_pts, side, iters=100):
-    """Medial and lateral epicondyle = the pair of femur bone points that are furthest apart
-    along their own connecting line (iterated extreme points, starting from the scanner
-    left-right axis). Returns (medial, lateral)."""
-    u = np.array([1.0, 0.0, 0.0])
+def epicondyles(bone_pts, side, cart_pts=None, min_cart_dist=3.0, band=(5.0, 50.0),
+                iters=100):
+    """Medial and lateral epicondyle = the most medial and the most lateral point of the femur
+    BONE, measured horizontally (perpendicular to the scan z axis, i.e. the leg axis of a
+    knee MRI; estimating the shaft axis from the short segmented femur was less reliable):
+      * only bone surface at least `min_cart_dist` mm away from the cartilage (never on or
+        under the cartilage);
+      * only between `band` mm above the lowest point of the femoral cartilage;
+      * the medio-lateral search direction is iterated (it follows the line between the two
+        extreme points) but kept perpendicular to the long axis, so two points at different
+        heights cannot be preferred just because a slanted pair is farther apart.
+    Returns (medial, lateral)."""
+    c = np.asarray(bone_pts, float)
+    ax = LPS_SUP
+    if cart_pts is not None and len(cart_pts):
+        from scipy.spatial import cKDTree
+        cart = np.asarray(cart_pts, float)
+        d, _ = cKDTree(cart).query(c)
+        zl = (cart @ ax).min()
+        h = c @ ax
+        keep = (d > min_cart_dist) & (h > zl + band[0]) & (h < zl + band[1])
+        if keep.sum() > 20:
+            c = c[keep]
+    u = unit(np.array([1.0, 0.0, 0.0]) - ax[0] * ax)
     for _ in range(iters):
-        s = bone_pts @ u
-        a, b = bone_pts[s.argmin()], bone_pts[s.argmax()]
-        un = unit(b - a)
+        s = c @ u
+        a, b = c[s.argmin()], c[s.argmax()]
+        un = (b - a) - ((b - a) @ ax) * ax
+        un = unit(un)
         if np.allclose(un, u, atol=1e-12):
             break
         u = un
@@ -52,7 +72,8 @@ def femur_csys(bone_pts, cart_pts, patella_com, side, opts):
     med = opts.get("medial_epicondyle")
     lat = opts.get("lateral_epicondyle")
     if med is None or lat is None:
-        m_auto, l_auto = epicondyles(bone_pts, side)
+        m_auto, l_auto = epicondyles(bone_pts, side, cart_pts,
+                                     float(opts.get("epicondyle_min_cart_dist", 3.0)))
         med = m_auto if med is None else np.asarray(med, float)
         lat = l_auto if lat is None else np.asarray(lat, float)
     med, lat = np.asarray(med, float), np.asarray(lat, float)
@@ -117,15 +138,43 @@ def mpfl_nodes(fem_skin_ids, fem_skin_xyz, pat_skin_ids, pat_skin_xyz, csys, pat
     return list(zip(p_nodes, f_nodes)), f_anchor, p_anchor
 
 
-def place_plane(p3, fem_cart_xyz, csys, gap=0.0, point=None, normal=None):
-    """Tibial plane through the 3 ST.m points, then moved along its normal until it just
-    touches the femoral cartilage mesh (the SOP's Face-to-Face clearance tuning).
-    point + normal (validation against a hand-built model): use exactly that plane.
+def condyle_low_points(fem_cart_xyz, csys, normal=None, iters=10):
+    """Lowest point of the medial and of the lateral condyle cartilage (the two halves split at
+    the epicondyle midpoint), measured along -normal (start: -femur z). Iterated so that the
+    final plane is tangent to both condyles."""
+    x, y, z = csys["x"], csys["y"], csys["z"]
+    side = (fem_cart_xyz - csys["origin"]) @ x
+    halves = (fem_cart_xyz[side < 0], fem_cart_xyz[side >= 0])
+    n = z if normal is None else normal
+    for _ in range(iters):
+        lows = [h[np.argmin(h @ n)] for h in halves]
+        e1 = lows[1] - lows[0]
+        n_new = unit(np.cross(e1, y))
+        if n_new @ z < 0:
+            n_new = -n_new
+        if np.allclose(n_new, n, atol=1e-10):
+            break
+        n = n_new
+    return lows, n
 
+
+def place_plane(p3, fem_cart_xyz, csys, gap=0.0, point=None, normal=None, method="condyles"):
+    """Tibial plane, touching the femoral cartilage (`gap` mm).
+      method "condyles" (default): tangent to the lowest point of the medial AND of the
+        lateral condyle cartilage; it contains the line between them and the femur's
+        antero-posterior axis, so it lies along the medio-lateral direction (its tilt is the
+        natural height difference of the two condyles).
+      method "stm": through the 3 ST.m points (lowest cartilage points of the two x-halves),
+        moved along its normal until it touches the cartilage.
+      point + normal (validation against a hand-built model): exactly that plane.
     Returns origin, rotation matrix (columns = local x, y, z in global), normal."""
+    lows = None
     if point is not None and normal is not None:
         p3 = np.asarray([point], float)
         n = unit(np.asarray(normal, float))
+    elif method == "condyles":
+        lows, n = condyle_low_points(fem_cart_xyz, csys)
+        p3 = np.asarray([lows[0]], float)
     else:
         n = unit(np.cross(p3[1] - p3[0], p3[2] - p3[0]))
     if (fem_cart_xyz.mean(0) - p3[0]) @ n < 0:
@@ -141,8 +190,10 @@ def place_plane(p3, fem_cart_xyz, csys, gap=0.0, point=None, normal=None):
     c = fem_cart_xyz.mean(0)
     origin = c - ((c - p0) @ n) * n
     R = np.column_stack([xl, n, zl])
+    tilt = np.degrees(np.arcsin(np.clip(n @ csys["x"], -1, 1)))   # frontal-plane tilt
     return {"origin": origin, "R": R, "normal": n, "shift_from_points": shift,
-            "min_gap": float(((fem_cart_xyz - origin) @ n).min())}
+            "min_gap": float(((fem_cart_xyz - origin) @ n).min()), "condyle_lows": lows,
+            "frontal_tilt_deg": float(tilt)}
 
 
 def axis_angle(R):

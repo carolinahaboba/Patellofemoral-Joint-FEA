@@ -122,9 +122,12 @@ def build_model(cfg):
     log("  MPFL wires (patella node -> femur node): %s" % mpfl)
 
     plane = landmarks.place_plane(soft["plane_points"], fem_cart_xyz, csys, cfg["plane"]["gap"],
-                                  point=cfg["plane"].get("point"), normal=cfg["plane"].get("normal"))
-    log("Tibial plane: normal %s, moved %.2f mm from the ST.m points, gap to cartilage %.3f mm"
-        % (np.round(plane["normal"], 4), plane["shift_from_points"], plane["min_gap"]))
+                                  point=cfg["plane"].get("point"), normal=cfg["plane"].get("normal"),
+                                  method=cfg["plane"].get("method", "condyles"))
+    log("Tibial plane (%s): normal %s, frontal tilt %.1f deg, gap to cartilage %.3f mm"
+        % (cfg["plane"].get("method", "condyles") if cfg["plane"].get("point") is None
+           else "hand-built", np.round(plane["normal"], 4), plane["frontal_tilt_deg"],
+           plane["min_gap"]))
 
     return {
         "side": side, "points": points, "soft": soft, "femur": fem, "patella": pat,
@@ -212,10 +215,15 @@ def write_report(cfg, model, path):
          "",
          "MPFL wires (patella node, femur node): %s" % model["mpfl"],
          "",
-         "Plane points (ST.m): %s" % np.round(model["soft"]["plane_points"], 4).tolist(),
-         "Plane normal %s, shifted %.3f mm along it, min gap to femoral cartilage %.3f mm"
-         % (np.round(pl["normal"], 5), pl["shift_from_points"], pl["min_gap"]),
+         "Tibial plane (%s)" % (cfg["plane"].get("method", "condyles")
+                                if cfg["plane"].get("point") is None else "hand-built"),
+         "  normal %s, frontal tilt %.1f deg, min gap to femoral cartilage %.3f mm"
+         % (np.round(pl["normal"], 5), pl["frontal_tilt_deg"], pl["min_gap"]),
          ]
+    if pl.get("condyle_lows") is not None:
+        L.append("  lowest cartilage point, medial-x half %s, other half %s"
+                 % (np.round(pl["condyle_lows"][0], 2).tolist(),
+                    np.round(pl["condyle_lows"][1], 2).tolist()))
     with open(path, "w") as f:
         f.write("\n".join(L) + "\n")
 
@@ -253,6 +261,9 @@ def qc_plot(cfg, model, path):
             ax.text(o[i] + 28 * v[i], o[j] + 28 * v[j], lab, color=c, fontsize=12)
         for e in (cs["medial_epicondyle"], cs["lateral_epicondyle"]):
             ax.plot(e[i], e[j], "m*", ms=12)
+        if pl.get("condyle_lows") is not None:          # where the plane touches the condyles
+            for q in pl["condyle_lows"]:
+                ax.plot(q[i], q[j], "kv", ms=8)
         # plane outline (square, 60 mm) under the femur
         R, org = pl["R"], pl["origin"]
         sq = np.array([[-40, 0, -45], [40, 0, -45], [40, 0, 45], [-40, 0, 45], [-40, 0, -45]])
@@ -266,7 +277,7 @@ def qc_plot(cfg, model, path):
             ax.invert_yaxis()
     axs[0].legend(loc="upper left", fontsize=7, markerscale=10)
     fig.suptitle("Case %s (%s knee): green = patellar tendon, red = VI, purple = MPFL, "
-                 "stars = epicondyles, arrows = femur CSYS" % (cfg["id"], model["side"]))
+                 "stars = epicondyles, triangles = plane contact on the condyles, arrows = femur CSYS" % (cfg["id"], model["side"]))
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
