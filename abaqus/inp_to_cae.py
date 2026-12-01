@@ -20,10 +20,18 @@ def log(msg):
     LOG.append(str(msg))
 
 
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[-2:]
-inp, cae = os.path.abspath(args[0]), os.path.abspath(args[1])
-cpus = int(args[2]) if len(args) > 2 else 1
-double = len(args) > 3 and args[3].lower() == "double"
+# Abaqus does not always pass the "--" separator on, so recognise the arguments by what they
+# are instead of by their position: the .inp, the .cae, a CPU count and single/double.
+argv = [a for a in sys.argv[1:] if a != "--"]
+inp = [a for a in argv if a.lower().endswith(".inp")]
+cae = [a for a in argv if a.lower().endswith(".cae")]
+if not inp or not cae:
+    raise SystemExit("usage: abaqus cae noGUI=inp_to_cae.py -- Job-XXXX.inp model-XXXX.cae "
+                     "[cpus] [single|double]   (got %s)" % sys.argv)
+inp, cae = os.path.abspath(inp[-1]), os.path.abspath(cae[-1])
+nums = [a for a in argv if a.isdigit()]
+cpus = int(nums[-1]) if nums else 1
+double = any(a.lower() == "double" for a in argv)
 job = os.path.splitext(os.path.basename(inp))[0]
 name = "Model-" + job.replace("Job-", "")
 try:
