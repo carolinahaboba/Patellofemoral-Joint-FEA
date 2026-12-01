@@ -134,7 +134,23 @@ is saved. Output in `<patient folder>\pfj_out\NoTTO\`:
   tibial plane;
 * `build_report.txt` – side, landmark source, masses, inertias, axes, MPFL nodes, plane.
 
-Optional, to look at the model in Abaqus/CAE: `python -m pfj cae "<patient folder path>"`.
+**Optional – open the model in Abaqus/CAE** (to check it, or to run it from CAE):
+```
+python -m pfj cae "<patient folder path>"
+```
+It writes `pfj_out\NoTTO\model-<name>.cae`. Open it with Abaqus/CAE (**File → Open**). It
+contains the model imported from `Job-<name>.inp` and a job `Job-<name>` with the same CPUs
+and precision as `pfj run`.
+* **Checking only:** look at parts, sets, constraints, steps, BCs and loads, then close CAE
+  without saving. Run with `python -m pfj run` as usual.
+* **Running from CAE:** CAE writes the results where it was started, so start CAE from the
+  `pfj_out\NoTTO\` folder: type `cd "<patient folder path>\pfj_out\NoTTO"`, then
+  `abq2024 cae`. Then open the `.cae` and use **Job Manager → Submit**. The `.odb` then
+  lands next to the `.inp`, and `python -m pfj post` finds it. If the `.odb` ends up
+  elsewhere, extract it with `python -m pfj post "<patient folder path>" --odb "<path of the .odb>"`.
+* Changes made in CAE are **not** copied back to the pipeline. If you change the model in
+  CAE, the `.odb` belongs to that changed model; the next `build` writes the original
+  model again.
 
 ### 3.5 Run Abaqus
 ```
