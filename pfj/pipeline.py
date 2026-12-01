@@ -236,6 +236,8 @@ def write_report(cfg, model, path):
          ]
     for w in pl.get("warnings", []):
         L.append("  WARNING: " + w)
+    for w in pl.get("warnings", []):
+        L.append("  WARNING: " + w)
     if pl.get("condyle_lows") is not None:
         L.append("  lowest cartilage point, medial-x half %s, other half %s"
                  % (np.round(pl["condyle_lows"][0], 2).tolist(),
@@ -277,9 +279,7 @@ def qc_plot(cfg, model, path):
             ax.text(o[i] + 28 * v[i], o[j] + 28 * v[j], lab, color=c, fontsize=12)
         for e in (cs["medial_epicondyle"], cs["lateral_epicondyle"]):
             ax.plot(e[i], e[j], "m*", ms=12)
-        for w in pl.get("warnings", []):
-        L.append("  WARNING: " + w)
-    if pl.get("condyle_lows") is not None:          # where the plane touches the condyles
+        if pl.get("condyle_lows") is not None:          # where the plane touches the condyles
             for q in pl["condyle_lows"]:
                 ax.plot(q[i], q[j], "kv", ms=8)
         # plane outline (square, 60 mm) under the femur
