@@ -10,7 +10,7 @@ The .cae holds the model imported from the .inp and a job with the same name as 
 import os
 import sys
 from abaqus import mdb
-from abaqusConstants import ANALYSIS, SINGLE, DOUBLE_PLUS_PACK, DEFAULT
+from abaqusConstants import ANALYSIS, SINGLE, DOUBLE_PLUS_PACK
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[-2:]
 inp, cae = args[0], args[1]
@@ -23,8 +23,7 @@ if "Model-1" in mdb.models.keys() and len(mdb.models.keys()) > 1:
     del mdb.models["Model-1"]
 try:
     mdb.Job(name=job, model=name, type=ANALYSIS, numCpus=cpus, numDomains=cpus,
-            explicitPrecision=DOUBLE_PLUS_PACK if double else SINGLE,
-            nodalOutputPrecision=DEFAULT if not double else DEFAULT)
+            explicitPrecision=DOUBLE_PLUS_PACK if double else SINGLE)
     print("job %s created (%d CPUs, %s precision)" % (job, cpus, "double" if double else "single"))
 except Exception as e:                       # the model is still saved without a job
     print("job not created (%s) - create it in the Job module" % e)
