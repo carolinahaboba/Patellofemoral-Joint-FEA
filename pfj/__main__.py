@@ -436,14 +436,26 @@ COMMANDS = {"build": cmd_build, "run": cmd_run, "post": cmd_post, "sculpt": cmd_
 NEEDS_SIDE = {"build", "softtissue", "all", "fixsurface", "fix-penetration"}
 
 
+def _fix_variants(a, pos_name):
+    """--variants takes one or more words: "NoTTO,HandMatch", "NoTTO, HandMatch" and
+    "NoTTO HandMatch" all work. Words that look like paths go back to the positional list."""
+    if not a.variants:
+        return
+    names, paths = [], []
+    for w in a.variants:
+        (paths if ("\\" in w or "/" in w or ":" in w) else names).append(w)
+    getattr(a, pos_name).extend(paths)
+    a.variants = ",".join(x.strip() for w in names for x in w.split(",") if x.strip()) or None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m pfj", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=list(COMMANDS) + ["all"])
-    ap.add_argument("cases", nargs="+", metavar="patient_folder_path",
+    ap.add_argument("cases", nargs="*", metavar="patient_folder_path",
                     help="path of the patient folder(s), in quotes")
     ap.add_argument("--side", choices=["L", "R", "l", "r"])
-    ap.add_argument("--variants", help="comma separated, e.g. NoTTO,TTO")
+    ap.add_argument("--variants", nargs="+", help="e.g. NoTTO,TTO (spaces after the commas are fine)")
     ap.add_argument("--cpus", type=int, help="run/all: Abaqus CPUs (otherwise asked)")
     ap.add_argument("--new-sculpt-inputs", action="store_true",
                     help="sculpt: rewrite femur/patella .i + .diatom even if they exist")
@@ -466,6 +478,9 @@ def main(argv=None):
                     help="pick: only save an image of the points (no window)")
     ap.add_argument("--odb", help="post: extract this .odb instead of the patient's jobs")
     a = ap.parse_args(argv)
+    _fix_variants(a, "cases")
+    if not getattr(a, "cases"):
+        ap.error("give the patient folder path (in quotes)")
     if a.side and len(a.cases) > 1:
         raise SystemExit("--side applies to one case at a time")
     # the knee side is settled first, for every case, before any long step starts
