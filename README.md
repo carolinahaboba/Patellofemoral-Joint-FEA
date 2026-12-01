@@ -8,7 +8,7 @@ joint**. From the segmented femur, patella, tibia and cartilage it:
 
 Everything except Abaqus is Python; no manual Abaqus/CAE, Cubit or MATLAB work is needed.
 
-**Step-by-step procedure: [SOP_PIPELINE.md](SOP_PIPELINE.md).**
+**Step-by-step procedure: [Detailed SOP.md](Detailed%20SOP.md).**
 
 ## With or without MRI landmark points
 The patellar tendon and the quadriceps (VI) are attached at 4 landmark rows. They can be:
@@ -68,7 +68,7 @@ Rush analyses are in a separate repository, **PFJ-FEA-RushPostProcessing**:
 * comparisons between models.
 
 ## Documentation
-* [SOP_PIPELINE.md](SOP_PIPELINE.md) – procedure, from installation to results.
+* [Detailed SOP.md](Detailed%20SOP.md) – procedure, from installation to results.
 * [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) – known Abaqus errors, why they happen,
   and the fix commands.
 * [docs/OUTPUT_CSV.md](docs/OUTPUT_CSV.md) – the CSV files.
