@@ -420,8 +420,12 @@ def cmd_cae(case, a):
         _abaqus(v, ["cae", "noGUI=%s" % os.path.join(ABQ_DIR, "inp_to_cae.py"), "--",
                     v["job"] + ".inp", v["job"].replace("Job-", "model-") + ".cae",
                     str(cpus), prec], v["out_dir"])
-        print("Open %s in Abaqus/CAE (File > Open)." % os.path.join(
-            v["out_dir"], v["job"].replace("Job-", "model-") + ".cae"))
+        logf = os.path.join(v["out_dir"], "inp_to_cae.log")
+        if os.path.exists(logf):
+            print("".join(open(logf).readlines()[-6:]))
+        print("Open %s in Abaqus/CAE (File > Open); the model is %s in the Model Tree." % (
+            os.path.join(v["out_dir"], v["job"].replace("Job-", "model-") + ".cae"),
+            v["job"].replace("Job-", "Model-")))
 
 
 COMMANDS = {"build": cmd_build, "run": cmd_run, "post": cmd_post, "sculpt": cmd_sculpt,
