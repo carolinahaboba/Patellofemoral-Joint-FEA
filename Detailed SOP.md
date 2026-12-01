@@ -127,17 +127,42 @@ Progress: open `pfj_out\NoTTO\Job-<name>.sta` in Notepad.
 **Single or double precision.** Abaqus/Explicit runs in single precision by default (about 7
 significant digits): faster, with smaller result files. In double precision (about 16 digits),
 the rounding errors of the many small time increments do not add up, but the run takes
-about 20–50 % longer. Both are possible; decide which one to use for a study and use it for
-every patient.
-* **All patients:** open `pfj\config.py` in a text editor, find the block marked
-  `PRECISION OF THE ABAQUS/EXPLICIT RUN`, and change `"double_precision": False` to `True`.
-  (After a `git pull`, check that your change is still there.)
-* **One patient:** add these two lines to its `pfj_case.yaml`:
+about 20–50 % longer. Decide which one to use for a study and use it for every patient.
+
+The choice is made per patient in its `pfj_case.yaml` (in the patient folder, open it with
+Notepad):
+
+* **Double precision for this patient:** add these two lines at the end of the file, with no
+  spaces before `abaqus:` and 2 spaces before `double_precision`:
   ```
   abaqus:
     double_precision: true
   ```
-The Command Prompt then shows `double=both` in the Abaqus command line.
+  If the file already has an `abaqus:` line (e.g. with `cpus:`), do not add a second one;
+  only add `  double_precision: true` under it:
+  ```
+  abaqus:
+    cpus: 18
+    double_precision: true
+  ```
+  Save, then `build` and `run` as usual.
+* **Back to single precision:** delete the `double_precision: true` line (and `abaqus:` if
+  nothing else is under it).
+* **Both, to compare them on the same patient:** keep the normal (single) model and add a
+  variant that runs in double precision:
+  ```
+  variant_defs:
+    Double:
+      abaqus:
+        double_precision: true
+  ```
+  Then `python -m pfj all "<patient folder path>" --variants Double`. The double-precision
+  model goes to `pfj_out\Double\`, next to `pfj_out\NoTTO\`. If the file already has a
+  `variant_defs:` line (e.g. from `matchmanual`), add only the `Double:` block under it,
+  indented by 2 spaces.
+
+The Command Prompt shows `double=both` in the Abaqus command line when double precision is
+on.
 
 ### 3.6 Extract the results (CSV files)
 ```

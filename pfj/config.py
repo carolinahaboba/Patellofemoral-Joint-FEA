@@ -94,10 +94,10 @@ DEFAULTS = {
         #   False = single precision (Abaqus/Explicit default): faster, smaller .odb
         #   True  = double precision (abq2024 ... double=both): rounding errors do not add up
         #           over the many time increments; about 20-50 % slower, larger .odb
-        # To change it for ALL patients: edit the line below (False -> True).
-        # To change it for ONE patient: add to its pfj_case.yaml
+        # Change it per patient in its pfj_case.yaml (preferred, see the SOP):
         #   abaqus:
         #     double_precision: true
+        # The line below is only the default for patients that do not set it.
         # ---------------------------------------------------------------------------------
         "double_precision": False,
     },
