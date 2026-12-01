@@ -143,14 +143,19 @@ def condyle_low_points(fem_cart_xyz, csys, normal=None, iters=10):
     the epicondyle midpoint), measured along -normal (start: -femur z). Iterated so that the
     final plane is tangent to both condyles."""
     x, y, z = csys["x"], csys["y"], csys["z"]
+    # antero-posterior direction of the plane: the femur's anterior direction made
+    # HORIZONTAL (scan z removed). The femur y axis points to the patella centre, which
+    # sits higher than the epicondyles, so using y itself would slope the plane in the
+    # sagittal view; the plane must be level front-to-back.
+    ap = unit(np.array([y[0], y[1], 0.0]))
     side = (fem_cart_xyz - csys["origin"]) @ x
     halves = (fem_cart_xyz[side < 0], fem_cart_xyz[side >= 0])
-    n = z if normal is None else normal
+    n = LPS_SUP.copy() if normal is None else normal
     for _ in range(iters):
         lows = [h[np.argmin(h @ n)] for h in halves]
         e1 = lows[1] - lows[0]
-        n_new = unit(np.cross(e1, y))
-        if n_new @ z < 0:
+        n_new = unit(np.cross(e1, ap))
+        if n_new @ LPS_SUP < 0:
             n_new = -n_new
         if np.allclose(n_new, n, atol=1e-10):
             break
@@ -161,9 +166,9 @@ def condyle_low_points(fem_cart_xyz, csys, normal=None, iters=10):
 def place_plane(p3, fem_cart_xyz, csys, gap=0.0, point=None, normal=None, method="condyles"):
     """Tibial plane, touching the femoral cartilage (`gap` mm).
       method "condyles" (default): tangent to the lowest point of the medial AND of the
-        lateral condyle cartilage; it contains the line between them and the femur's
-        antero-posterior axis, so it lies along the medio-lateral direction (its tilt is the
-        natural height difference of the two condyles).
+        lateral condyle cartilage; it contains the line between them and the horizontal
+        antero-posterior direction, so it is level front-to-back and tilted side-to-side only
+        by the natural height difference of the two condyles.
       method "stm": through the 3 ST.m points (lowest cartilage points of the two x-halves),
         moved along its normal until it touches the cartilage.
       point + normal (validation against a hand-built model): exactly that plane.
