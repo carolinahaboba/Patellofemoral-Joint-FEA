@@ -114,7 +114,16 @@ def proposals_rows(bones, cfg):
       INFPAT / TIBTUB = patella / tibia end of the tendon, SUPPAT / RF = patella / proximal
       end of the VI. 4 points evenly spaced between the first and last strand."""
     raw = proposals(bones, cfg.get("picking"))
-    st = build_preview(raw, bones, cfg, geometry="stm")
+    try:
+        st = build_preview(raw, bones, cfg, geometry="stm")
+    except Exception as e:                    # unusual anatomy: start from the plain rows
+        print("  note: the ST.m construction failed on the proposed points (%s); starting from "
+              "the rule-based rows instead - check them in the window" % e)
+        rows = {k: v.copy() for k, v in raw.items()}
+        p = cfg["soft_tissue"]                # VI end as ST.m: RF + raise (up) + shift (back)
+        rows["RF"][:, 2] += p.get("raise_muscle_new", 10.0)
+        rows["RF"][:, 1] += p.get("vi_ap_shift") if p.get("vi_ap_shift") is not None else 10.0
+        return rows
     ends = {"INFPAT": st["tendon"][:, 0], "TIBTUB": st["tendon"][:, -1],
             "SUPPAT": st["vi"][:, 0], "RF": st["vi"][:, -1]}
     return {k: np.linspace(v[0], v[-1], 4) for k, v in ends.items()}

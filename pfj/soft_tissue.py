@@ -53,6 +53,11 @@ def patellar_tendon(inf_pat, tib_tub, pat_pts, p):
     pts2d = pts - ((pts - pmean) @ n2)[:, None] * n2
     pc1 = pts @ coeff[:, 0]
     d = (pc1.max() - pc1.mean()) * coeff[:, 0]          # xyz1Limit(2,:)
+    # ST.m's sign rule (largest PCA component positive) can make d point from the patella
+    # towards the tibia when the tendon is more antero-posterior than vertical; the march
+    # then never reaches the patella (ST.m fails too). Point d towards the patella.
+    if d @ (inf_pat.mean(0) - tib_tub.mean(0)) < 0:
+        d = -d
     R = coeff.T
     new = pts2d @ R.T
     mean_new = new.mean(0)
