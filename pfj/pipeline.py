@@ -134,12 +134,6 @@ def build_model(cfg):
             "tibial plane tilted %.1f deg side-to-side (usually 0-8): the two condyles are at "
             "very different heights - check the segmentation and whether the leg was tilted in "
             "the scanner (see qc_model.png)" % plane["frontal_tilt_deg"])
-    ang = np.degrees(np.arccos(np.clip(abs(csys["z"] @ landmarks.LPS_SUP), -1, 1)))
-    if ang > 15:
-        plane["warnings"].append(
-            "the femur axes are %.0f deg from the scanner vertical: the knee may have been "
-            "scanned bent or tilted; the plane is level in the scanner, not with the leg - "
-            "check qc_model.png" % ang)
     for w in plane["warnings"]:
         log("  WARNING: " + w)
 
@@ -234,8 +228,6 @@ def write_report(cfg, model, path):
          "  normal %s, frontal tilt %.1f deg, min gap to femoral cartilage %.3f mm"
          % (np.round(pl["normal"], 5), pl["frontal_tilt_deg"], pl["min_gap"]),
          ]
-    for w in pl.get("warnings", []):
-        L.append("  WARNING: " + w)
     for w in pl.get("warnings", []):
         L.append("  WARNING: " + w)
     if pl.get("condyle_lows") is not None:
