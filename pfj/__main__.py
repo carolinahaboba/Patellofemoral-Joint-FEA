@@ -11,7 +11,6 @@ Main workflow
 Other
   softtissue   only the soft tissue (patellar tendon + VI), as the old MATLAB output files
   cae          Job-####.inp -> model-####.cae, to look at the model in Abaqus/CAE
-  matchmanual  validation: rebuild a hand-built job's choices as variant HandMatch
   fixsurface, fix-condyles, fix-pfcartilage, fix-penetration
                troubleshooting, see docs/TROUBLESHOOTING.md
 
@@ -337,28 +336,6 @@ def cmd_fix_penetration(case, a):
     print("\nCheck qc_model.png, then:  python -m pfj run \"%s\"" % case)
 
 
-def cmd_matchmanual(case, a):
-    """Validation: variant HandMatch = the automatic model with the manual choices of a
-    hand-built job (tendon/VI, patella position, femur axes, plane, MPFL)."""
-    from . import match_manual
-    if not a.manual or not a.manual.lower().endswith(".inp"):
-        raise SystemExit('matchmanual needs --manual "<hand-built Job-####.inp>"')
-    cfg = config.load_case(case)
-    var, rep, _ = match_manual.match(cfg, a.manual)
-    print("Hand-built job %s compared with patient %s:" % (a.manual, cfg["id"]))
-    for line in rep:
-        print("  " + line)
-    name = a.variant_name or "HandMatch"
-    path = match_manual.write_variant(cfg["case_dir"], name, var)
-    print("\nVariant %s written in %s" % (name, path))
-    print("Next:\n  python -m pfj all \"%s\" --variants %s\n"
-          "Then compare it with the hand-built model in PFJ-FEA-RushPostProcessing:\n"
-          "  python -m pfj post \"%s\" --odb \"<hand-built .odb>\"\n"
-          "  python -m pfjpost compare \"%s\" --variants %s --reference "
-          "\"%s\\pfj_out\\extracted\\<odb name>\\OUT\""
-          % (case, name, case, case, name, case))
-
-
 def cmd_pick(case, a):
     """Pick / edit the landmark points on the segmentations (3D window)."""
     from . import picker
@@ -410,7 +387,7 @@ COMMANDS = {"build": cmd_build, "run": cmd_run, "post": cmd_post, "sculpt": cmd_
             "softtissue": cmd_softtissue, "cae": cmd_cae,
             "fixsurface": cmd_fixsurface, "fix-condyles": cmd_fix_condyles,
             "fix-pfcartilage": cmd_fix_pfcartilage, "fix-penetration": cmd_fix_penetration,
-            "matchmanual": cmd_matchmanual, "pick": cmd_pick}
+            "pick": cmd_pick}
 NEEDS_SIDE = {"build", "softtissue", "all", "fixsurface", "fix-penetration"}
 
 
@@ -439,8 +416,6 @@ def main(argv=None):
                     help="fix-penetration: gap left after moving the patella (mm, default 0.1)")
     ap.add_argument("--image", action="store_true",
                     help="pick: only save an image of the points (no window)")
-    ap.add_argument("--variant-name", help="matchmanual: name of the variant (default HandMatch)")
-    ap.add_argument("--manual", help="matchmanual: the hand-built Job-####.inp")
     ap.add_argument("--odb", help="post: extract this .odb instead of the patient's jobs")
     a = ap.parse_args(argv)
     if a.side and len(a.cases) > 1:

@@ -92,10 +92,9 @@ pfj/              Python package (no Abaqus needed)
   pipeline.py       build, QC figure, report
   picker.py         3D landmark picker
   troubleshoot.py   fix tools for failing jobs
-  match_manual.py   validation against a model built by hand
+  inp_parts.py      reads parts/instances of an existing Abaqus job
   data/template.inp
 abaqus/           scripts run with Abaqus Python (result extraction, inp -> cae)
-tests/            validation against a hand-built model
 ```
 
 ## Contact

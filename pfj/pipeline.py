@@ -39,8 +39,8 @@ def build_soft_tissue(cfg, points):
     fem_c = io.stl_points(f["femur_cart_stl"])
     soft = soft_tissue.build(points, pat, tib, fem_c, cfg["soft_tissue"])
     src = cfg["soft_tissue"].get("from_inp")
-    if src:                                   # validation: exact tendon/VI of a hand-built job
-        from .match_manual import soft_tissue_from_inp
+    if src:                                   # tendon/VI of an existing Abaqus job
+        from .inp_parts import soft_tissue_from_inp
         nT, nN, _ = soft["tendon"].shape
         hand = soft_tissue_from_inp(src, nT, nN)
         soft["tendon"], soft["vi"] = hand["tendon"], hand["vi"]
