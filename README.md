@@ -12,6 +12,11 @@ for every patient.
   <img src="docs/workflow.svg" alt="PFJ-FEA workflow: patient inputs, landmarks in 3D, hexahedral meshes, model assembly, Abaqus simulation, contact results" width="900">
 </p>
 
+**Contents:** [Highlights](#highlights) · [Verification](#verification) ·
+[Requirements](#requirements) · [Quick start](#quick-start) ·
+[Procedure](#procedure-step-by-step) · [Troubleshooting](#7-troubleshooting) ·
+[Documentation](#documentation) · [Contact](#contact)
+
 ## Highlights
 
 * **End to end:** from segmentation (STL) to contact results (CSV) in five commands:
@@ -59,23 +64,10 @@ replace them with fixed, documented rules.
 | Meshing | Coreform Sculpt 2023.8, Microsoft MPI |
 | Python | 3.8 or newer (any distribution, e.g. WinPython; not the Abaqus Python) |
 | Python packages | numpy, scipy, matplotlib, pillow (`requirements.txt`); pyvista for the 3D picker |
-
-The Abaqus command and the Sculpt/MPI paths can be changed in `pfj/config.py`.
-
-## Install
-
-```
-git clone https://github.com/carolinahaboba/PFJ-FEA.git
-cd PFJ-FEA
-python -m pip install -r requirements.txt
-python -m pip install pyvista            (optional: 3D landmark picker)
-```
+| Other | Git for Windows |
 
 ## Quick start
 
-A patient folder holds the segmentations `<name>_FEM-B.stl`, `_FEM-C`, `_PAT-B`, `_PAT-C`,
-`_TIB-B` (bone and cartilage of femur and patella, tibia bone). For MRI landmarks it also
-holds the point folders `RF`, `INFPAT`, `SUPPAT`, `TIBTUB` from 3D Slicer.
 ```
 python -m pfj pick   "<patient folder path>"     check / edit the landmarks in 3D
 python -m pfj sculpt "<patient folder path>"     hexahedral meshes
@@ -83,25 +75,274 @@ python -m pfj build  "<patient folder path>"     Abaqus model + qc_model.png + b
 python -m pfj run    "<patient folder path>"     Abaqus/Explicit
 python -m pfj post   "<patient folder path>"     contact results as CSV files
 ```
-`python -m pfj all "<folder 1>" "<folder 2>" ...` builds, runs and extracts several patients
-in a row. `python -m pfj cae "<patient folder path>"` opens the model in Abaqus/CAE.
+Each step is explained below.
 
-**Full procedure:** [Detailed SOP.md](Detailed%20SOP.md).
+---
 
-## Outputs
+# Procedure (step by step)
 
-For every model, in `<patient folder>\pfj_out\<variant>\`:
+All commands go in a **Command Prompt** (Start → `cmd`) on the computer with Abaqus.
+
+### With or without MRI landmark points
+The patellar tendon and the quadriceps (VI) are attached at 4 landmark rows (RF, INFPAT,
+SUPPAT, TIBTUB). They can be defined in two ways:
+
+| | **A. MRI landmark points** (3D Slicer) | **B. Points on the segmentations** (`pick`) |
+|---|---|---|
+| Needs | the MRI and 3D Slicer | only the segmentations (STL) |
+| Tendon / quadriceps attachments | read from the patient's own soft tissue | proposed by fixed rules from the bone shape; can be adjusted by hand |
+| Personalisation | patient-specific soft tissue | patient-specific bones and cartilage; soft tissue only approximately patient-specific |
+
+The choice affects the results. The contact area and pressures depend strongly on where the
+soft tissue is attached. In validation models, hand adjustments of a few millimetres (the
+quadriceps position and other assembly choices) changed the contact area by up to about
+25 %, while the contact force and the proximo-distal contact path hardly changed. Use one
+option for a whole study, and report which one.
+
+### The patient folder path
+Every command needs the **path of the patient folder**: the folder that holds that patient's
+STL files (and, for option A, the point folders). It is written here as
+`"<patient folder path>"`. Type the real path, **inside quotes**, e.g.
+```
+python -m pfj build "D:\FEA\Patients\Patient_012"
+```
+To get it without typing: in File Explorer, **Shift + right-click** the patient folder →
+**Copy as path**, then right-click in the Command Prompt to paste it (the quotes are
+included). Paste each command on **one line**: if a long command wraps when pasted, paste it
+into Notepad first and check it.
+
+## 1. Install (once per computer)
+Needs Git for Windows and Python ≥ 3.8 (check with `python --version`).
+```
+cd C:\AbaqusTemp
+git clone https://github.com/carolinahaboba/PFJ-FEA.git
+cd PFJ-FEA
+python -m pip install -r requirements.txt
+python -m pip install pyvista          (for the 3D landmark picker)
+```
+The Abaqus command is `abq2024` and Sculpt's MPI is in `C:\Program Files\Microsoft MPI`. If
+your computer differs, change `pfj\config.py` (`abaqus: command`, `sculpt: mpiexec`).
+
+## 2. Every time you start working
+```
+cd C:\AbaqusTemp\PFJ-FEA
+git pull
+```
+
+## 3. One patient
+
+### 3.1 Patient folder
+```
+<patient folder>\
+  <name>_FEM-B.stl   femur bone
+  <name>_FEM-C.stl   femoral cartilage
+  <name>_PAT-B.stl   patella bone
+  <name>_PAT-C.stl   patellar cartilage
+  <name>_TIB-B.stl   tibia bone
+  RF\  INFPAT\  SUPPAT\  TIBTUB\    option A only: 4 points each, one .fcsv per point (3D Slicer)
+```
+The model name is taken from the STL names (the part before `_FEM-B`):
+`<name>_FEM-B.stl` → `Job-<name>`. The bone and cartilage STLs of a structure must share the
+bone–cartilage interface (as exported from the segmentation).
+
+### 3.2 Landmark points
+* **Option A (MRI):** pick the 4 rows in 3D Slicer on the MRI and save them in the folders
+  above (RF, INFPAT, SUPPAT, TIBTUB).
+* **Option B (no MRI):** nothing to prepare.
+
+Then, for both options, check (and if needed edit) the rows in 3D:
+```
+python -m pfj pick "<patient folder path>"
+```
+It first asks where the rows start from (only the available choices are shown; Enter = the
+one marked):
+```
+Start the landmark rows from:
+  1  automatic proposal on the segmentations
+  2  MRI points (3D Slicer folders RF, INFPAT, SUPPAT, TIBTUB)
+  3  the points saved last time (picked_points)
+```
+A 3D window opens with the bones (semi-transparent), the cartilage and 4 rows of points:
+
+| Row | Marks |
+|---|---|
+| INFPAT | patella end of the patellar tendon |
+| TIBTUB | tibia end of the patellar tendon |
+| SUPPAT | patella end of the VI |
+| RF | proximal end of the VI |
+
+* The tendon and VI start and end exactly on the rows and are redrawn each time you release
+  a sphere.
+* **Starting from the MRI points**, the rows are placed where the MRI points put the tendon
+  and the VI, and the MRI points themselves are shown as small dark dots. If they are already
+  good, just click **SAVE**. The model is then practically the same as the one built directly
+  from the MRI points (tendon within about 1 mm on average, VI within 0.2 mm).
+* **To edit:** drag an **end** sphere to change a row's width or direction, or the **white
+  middle** sphere to move the whole row. The 4 points always stay on a straight line.
+  **RESET** goes back to the starting rows.
+* Click **SAVE**, then close the window. The rows are saved in
+  `<patient folder>\picked_points\` (your Slicer folders are not changed), and the patient's
+  `pfj_case.yaml` is set to use them.
+
+To skip the question, add `--start auto`, `--start mri` or `--start saved`.
+`python -m pfj pick "<patient folder path>" --image` only saves a picture of the rows.
+Without `pick`, `build` uses the MRI points directly (option A) with the original
+construction of the tendon and VI.
+
+### 3.3 Mesh the femur and the patella
+```
+python -m pfj sculpt "<patient folder path>"
+```
+Coreform Sculpt makes hexahedral meshes (0.8 mm) of bone + cartilage:
+`femur_<name>.e`, `patella_<name>.e`. It takes a few minutes.
+
+### 3.4 Build the Abaqus model
+```
+python -m pfj build "<patient folder path>"
+```
+The first time, it asks whether the knee is **LEFT or RIGHT** (type `L` or `R`); the answer
+is saved. Output in `<patient folder>\pfj_out\NoTTO\`:
 
 | File | Content |
 |---|---|
-| `Job-<name>.inp` | the complete Abaqus/Explicit model |
-| `qc_model.png` | tendon, quadriceps, MPFL, epicondyles, femur axes and tibial plane on the bones |
-| `build_report.txt` | knee side, landmark source, masses, inertias, axes, MPFL nodes, plane, warnings |
-| `OUT\*.csv` | contact pressure and area of every articular facet in every frame, for patella and femur, with the flexion angle ([columns](docs/OUTPUT_CSV.md)) |
+| `Job-<name>.inp` | the complete Abaqus/Explicit model, ready to run |
+| `qc_model.png` | **check it before running**: tendon, VI, MPFL, epicondyles, femur axes, tibial plane and its contact points on the condyles |
+| `build_report.txt` | side, landmark source, masses, inertias, axes, MPFL nodes, plane, warnings |
+
+**Optional – open the model in Abaqus/CAE** (to check it, or to run it from CAE):
+```
+python -m pfj cae "<patient folder path>"
+```
+It writes `pfj_out\NoTTO\model-<name>.cae`. Open it with Abaqus/CAE (**File → Open**); the
+model is `Model-<name>` in the Model Tree. It contains the model imported from
+`Job-<name>.inp` and a job `Job-<name>` with the same CPUs and precision as `pfj run`.
+* **Checking only:** look at parts, sets, constraints, steps, BCs and loads, then close CAE
+  without saving. Run with `python -m pfj run` as usual.
+* **Running from CAE:** CAE writes the results where it was started, so start CAE from the
+  `pfj_out\NoTTO\` folder: type `cd "<patient folder path>\pfj_out\NoTTO"`, then
+  `abq2024 cae`. Then open the `.cae` and use **Job Manager → Submit**. The `.odb` then
+  lands next to the `.inp`, and `python -m pfj post` finds it. If the `.odb` ends up
+  elsewhere, extract it with `python -m pfj post "<patient folder path>" --odb "<path of the .odb>"`.
+* Changes made in CAE are **not** copied back to the pipeline. If you change the model in
+  CAE, the `.odb` belongs to that changed model; the next `build` writes the original
+  model again.
+
+### 3.5 Run Abaqus
+```
+python -m pfj run "<patient folder path>"
+```
+It asks **Number of CPUs for Abaqus [press Enter for 18]** (or give `--cpus 18`).
+Progress: open `pfj_out\NoTTO\Job-<name>.sta` in Notepad.
+
+**Single or double precision.** Abaqus/Explicit runs in single precision by default (about 7
+significant digits): faster, with smaller result files. In double precision (about 16 digits),
+the rounding errors of the many small time increments do not add up, but the run takes
+about 20–50 % longer. Decide which one to use for a study and use it for every patient.
+
+The choice is made per patient in its `pfj_case.yaml` (in the patient folder, open it with
+Notepad):
+
+* **Double precision for this patient:** add these two lines at the end of the file, with no
+  spaces before `abaqus:` and 2 spaces before `double_precision`:
+  ```
+  abaqus:
+    double_precision: true
+  ```
+  If the file already has an `abaqus:` line (e.g. with `cpus:`), do not add a second one;
+  only add `  double_precision: true` under it:
+  ```
+  abaqus:
+    cpus: 18
+    double_precision: true
+  ```
+  Save, then `build` and `run` as usual.
+* **Back to single precision:** delete the `double_precision: true` line (and `abaqus:` if
+  nothing else is under it).
+* **Both, to compare them on the same patient:** keep the normal (single) model and add a
+  variant that runs in double precision:
+  ```
+  variant_defs:
+    Double:
+      abaqus:
+        double_precision: true
+  ```
+  Then `python -m pfj all "<patient folder path>" --variants Double`. The double-precision
+  model goes to `pfj_out\Double\`, next to `pfj_out\NoTTO\`. If the file already has a
+  `variant_defs:` line (e.g. from another variant), add only the `Double:` block under it,
+  indented by 2 spaces.
+
+The Command Prompt shows `double=both` in the Abaqus command line when double precision is
+on.
+
+### 3.6 Extract the results (CSV files)
+```
+python -m pfj post "<patient folder path>"
+```
+The contact results are written to `<patient folder>\pfj_out\NoTTO\OUT\`, and the list of
+files is printed:
+
+| File | Content |
+|---|---|
+| `patella_contact_raw.csv` | every frame × every patellar articular facet: flexion, pressure, area |
+| `femur_contact_raw.csv` | every contacting femoral facet: flexion, pressure, area, distance to the patella contact |
+| `femur_geom_xyz.csv` | centre and area of every femoral articular facet |
+| `grid_geometry.csv` | patellar facets: position (proximo-distal, medio-lateral) and 3 × 3 grid cell |
+| `grid_pressure_<ID>.csv` | patella 3 × 3 grid per frame: pressure, contact area, peak, force |
+| `peak_track.csv` | per frame: flexion angle and position of the patella's peak pressure |
+
+Column details: [docs/OUTPUT_CSV.md](docs/OUTPUT_CSV.md).
+`python -m pfj post "<patient folder path>" --odb "<file.odb>"` extracts any other `.odb`
+the same way (into `pfj_out\extracted\<odb name>\OUT\`).
+
+## 4. Model variants
+* **TTO** (tibial tubercle osteotomy: tendon insertion 10 mm anterior):
+  ```
+  python -m pfj all "<patient folder path>" --variants TTO
+  ```
+  `all` = build + run + post. Output in `pfj_out\TTO\`.
+* **Both at once:** `--variants NoTTO,TTO`. Or put `variants: [NoTTO, TTO]` in the patient's
+  `pfj_case.yaml`.
+* **AutoPoints:** the landmark rows are the automatic proposals of option B, used without
+  editing.
+
+## 5. Several patients in a row
+```
+python -m pfj all "<patient folder path 1>" "<patient folder path 2>" "<patient folder path 3>"
+```
+The LEFT/RIGHT question (for each patient) and the CPU question are asked at the start; then
+everything runs unattended.
+
+## 6. The patient settings file `pfj_case.yaml`
+Each patient folder gets a small text file `pfj_case.yaml`. It holds the knee side, plus any
+setting changed for that patient (variants, picked points, precision, troubleshooting
+fixes). Open it with Notepad. Delete a line to go back to the default.
+
+## 7. Troubleshooting
+* **Sculpt hangs after an ERROR:** press Ctrl + C (or close the window), then run
+  `taskkill /F /IM psculpt.exe /IM sculpt.exe /IM mpiexec.exe`.
+* **"Point folder … not found":** the message lists the folders it found; rename the point
+  folder (RF, INFPAT, SUPPAT, TIBTUB), or use option B.
+* **Abaqus: "Surface …CARTILAGEART … contains complex intersections and/or discontinuous
+  normals":** the cartilage mesh has pinched spots at its rim. Run
+  `python -m pfj fixsurface "<patient folder path>"`, then `python -m pfj run "<patient folder path>"`.
+* **The job stops with "excessively distorted" elements, or the patella jumps at the
+  start:** open the `.odb` in Abaqus/Viewer and show the element set `ErrElem…` to see where
+  the bad elements are. Then:
+
+  | Where | Check (changes nothing) | Fix |
+  |---|---|---|
+  | femoral cartilage at the condyles (tibial plane) | `python -m pfj fix-condyles "<patient folder path>" --check-only` | `fix-condyles`, then `sculpt --new-sculpt-inputs`, `build`, `run` |
+  | patellar or trochlear cartilage | `python -m pfj fix-pfcartilage "<patient folder path>" --check-only` | `fix-pfcartilage`, then `sculpt --new-sculpt-inputs`, `build`, `run` |
+  | patella inside the femur at the start | `python -m pfj fix-penetration "<patient folder path>" --check-only` | `fix-penetration`, then `run` |
+
+  Why these errors happen and what each fix changes:
+  [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+* **Anything else:** see [Contact](#contact).
+
+---
 
 ## Documentation
 
-* [Detailed SOP.md](Detailed%20SOP.md): procedure from installation to results.
 * [docs/AUTOMATION_RULES.md](docs/AUTOMATION_RULES.md): how each manual step became a rule,
   and how it was checked.
 * [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): known Abaqus errors, why they happen,
@@ -138,5 +379,10 @@ If you use PFJ-FEA, please cite it (see [CITATION.cff](CITATION.cff); GitHub sho
 
 ## Contact
 
-Carolina Haboba, carolina.haboba@hotmail.com. Errors, questions or suggestions are welcome,
-by email or as a GitHub issue.
+Errors, questions or suggestions: please let the author know, **Carolina Haboba,
+carolina.haboba@hotmail.com**, or open an *Issue* on GitHub. It helps to include:
+* the command you ran and the last lines of the Command Prompt (copied, or a screenshot);
+* for Abaqus errors, the files `Job-<name>.msg` and `Job-<name>.dat` from `pfj_out\<variant>\`;
+* `build_report.txt` and `pfj_case.yaml` of the patient.
+
+Please do not send images, STL files or models of patients unless this has been agreed.

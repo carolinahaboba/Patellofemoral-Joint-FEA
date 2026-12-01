@@ -90,11 +90,11 @@ DEFAULTS = {
         "command": "abq2024",
         "cpus": 18,
         # ---------------------------------------------------------------------------------
-        # PRECISION OF THE ABAQUS/EXPLICIT RUN  (see "Detailed SOP.md", section 3.5)
+        # PRECISION OF THE ABAQUS/EXPLICIT RUN  (see README.md, section 3.5)
         #   False = single precision (Abaqus/Explicit default): faster, smaller .odb
         #   True  = double precision (abq2024 ... double=both): rounding errors do not add up
         #           over the many time increments; about 20-50 % slower, larger .odb
-        # Change it per patient in its pfj_case.yaml (preferred, see the SOP):
+        # Change it per patient in its pfj_case.yaml (preferred, see README.md):
         #   abaqus:
         #     double_precision: true
         # The line below is only the default for patients that do not set it.
