@@ -127,6 +127,8 @@ def cmd_run(case, a):
         cpus = a.cpus or int(v["abaqus"]["cpus"])
         args = ["job=%s" % v["job"], "cpus=%d" % cpus, "interactive",
                 "ask_delete=OFF"]
+        # single or double precision: set in pfj/config.py ("double_precision") or in the
+        # patient's pfj_case.yaml - see "Detailed SOP.md", section 3.5
         if v["abaqus"].get("double_precision"):
             args.append("double=both")
         _abaqus(v, args, v["out_dir"])

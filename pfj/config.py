@@ -86,7 +86,21 @@ DEFAULTS = {
         "field_intervals": 100, "wire_field_intervals": 20, "history_time_interval": 0.005,
     },
     "materials": {"rho_bone": 2.7e-10, "rho_cart": 1.1e-09, "bone_shell_thickness": 1.0},
-    "abaqus": {"command": "abq2024", "cpus": 18, "double_precision": False},
+    "abaqus": {
+        "command": "abq2024",
+        "cpus": 18,
+        # ---------------------------------------------------------------------------------
+        # PRECISION OF THE ABAQUS/EXPLICIT RUN  (see "Detailed SOP.md", section 3.5)
+        #   False = single precision (Abaqus/Explicit default): faster, smaller .odb
+        #   True  = double precision (abq2024 ... double=both): rounding errors do not add up
+        #           over the many time increments; about 20-50 % slower, larger .odb
+        # To change it for ALL patients: edit the line below (False -> True).
+        # To change it for ONE patient: add to its pfj_case.yaml
+        #   abaqus:
+        #     double_precision: true
+        # ---------------------------------------------------------------------------------
+        "double_precision": False,
+    },
     # model variants: which ones to build/run/analyse, and what each one changes
     "variants": ["NoTTO"],
     "variant_defs": {

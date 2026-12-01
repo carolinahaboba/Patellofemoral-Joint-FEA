@@ -124,6 +124,21 @@ python -m pfj run "<patient folder path>"
 It asks **Number of CPUs for Abaqus [press Enter for 18]** (or give `--cpus 18`).
 Progress: open `pfj_out\NoTTO\Job-<name>.sta` in Notepad.
 
+**Single or double precision.** Abaqus/Explicit runs in single precision by default (about 7
+significant digits): faster, with smaller result files. In double precision (about 16 digits),
+the rounding errors of the many small time increments do not add up, but the run takes
+about 20–50 % longer. Both are possible; decide which one to use for a study and use it for
+every patient.
+* **All patients:** open `pfj\config.py` in a text editor, find the block marked
+  `PRECISION OF THE ABAQUS/EXPLICIT RUN`, and change `"double_precision": False` to `True`.
+  (After a `git pull`, check that your change is still there.)
+* **One patient:** add these two lines to its `pfj_case.yaml`:
+  ```
+  abaqus:
+    double_precision: true
+  ```
+The Command Prompt then shows `double=both` in the Abaqus command line.
+
 ### 3.6 Extract the results (CSV files)
 ```
 python -m pfj post "<patient folder path>"
