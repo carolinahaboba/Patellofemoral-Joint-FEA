@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "PFJ-FEA: automated patient-specific finite element models of the patellofemoral joint"
+type: software
+authors:
+  - family-names: Haboba
+    given-names: Carolina
+version: 0.1.0
+date-released: 2026-12-01
+repository-code: "https://github.com/carolinahaboba/PFJ-FEA"
+keywords:
+  - patellofemoral joint
+  - finite element analysis
+  - patient-specific modelling
+  - knee biomechanics
+  - contact mechanics
+  - Abaqus
+  - automation
+abstract: >-
+  PFJ-FEA builds, runs and post-processes patient-specific finite element models of the
+  patellofemoral joint (Abaqus/Explicit squat, 0-90 degrees of knee flexion) from segmented
+  bones and cartilage, replacing the manual assembly in Abaqus/CAE, Cubit and MATLAB with
+  documented, automatic rules.

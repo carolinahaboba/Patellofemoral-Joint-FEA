@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 610" width="960" height="610" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>PFJ-FEA workflow</title>
+  <style>
+    .bg   { fill: #ffffff; }
+    .box  { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1.5; }
+    .key  { fill: #eef5fd; stroke: #257de0; stroke-width: 1.8; }
+    .out  { fill: #eefaf6; stroke: #00a884; stroke-width: 1.8; }
+    .side { fill: #fff7ed; stroke: #f47230; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .t    { fill: #191919; font-size: 15px; font-weight: 600; }
+    .s    { fill: #57606a; font-size: 12.5px; }
+    .cmd  { fill: #0b5cbf; font-size: 12.5px; font-family: Consolas, Menlo, monospace; }
+    .num  { fill: #ffffff; font-size: 13px; font-weight: 700; }
+    .dot  { fill: #257de0; }
+    .arr  { stroke: #8c959f; stroke-width: 2; fill: none; marker-end: url(#a); }
+    .lab  { fill: #57606a; font-size: 12px; font-style: italic; }
+    @media (prefers-color-scheme: dark) {
+      .bg   { fill: #0d1117; }
+      .box  { fill: #161b22; stroke: #30363d; }
+      .key  { fill: #0c2440; stroke: #388bfd; }
+      .out  { fill: #0b2a23; stroke: #2ea98c; }
+      .side { fill: #2a1a0c; stroke: #f0883e; }
+      .t    { fill: #e6edf3; }
+      .s    { fill: #9da7b3; }
+      .cmd  { fill: #79c0ff; }
+      .lab  { fill: #9da7b3; }
+      .arr  { stroke: #6e7681; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="960" height="610" rx="10"/>
+
+  <!-- 1 inputs -->
+  <rect class="box" x="30" y="30" width="420" height="110" rx="10"/>
+  <circle class="dot" cx="56" cy="56" r="13"/><text class="num" x="56" y="61" text-anchor="middle">1</text>
+  <text class="t" x="80" y="61">Patient inputs</text>
+  <text class="s" x="56" y="88">Segmented femur, patella, tibia and cartilage (STL)</text>
+  <text class="s" x="56" y="108">Landmark rows: from the MRI (3D Slicer) or</text>
+  <text class="s" x="56" y="126">placed on the segmentations (no MRI needed)</text>
+
+  <!-- 2 pick -->
+  <rect class="box" x="510" y="30" width="420" height="110" rx="10"/>
+  <circle class="dot" cx="536" cy="56" r="13"/><text class="num" x="536" y="61" text-anchor="middle">2</text>
+  <text class="t" x="560" y="61">Landmarks in 3D</text><text class="cmd" x="700" y="61">pfj pick</text>
+  <text class="s" x="536" y="88">Automatic proposal or MRI points, drag to edit;</text>
+  <text class="s" x="536" y="108">patellar tendon and quadriceps redrawn live</text>
+  <text class="s" x="536" y="126">(optional check / edit step)</text>
+
+  <!-- 3 sculpt -->
+  <rect class="box" x="30" y="175" width="420" height="95" rx="10"/>
+  <circle class="dot" cx="56" cy="201" r="13"/><text class="num" x="56" y="206" text-anchor="middle">3</text>
+  <text class="t" x="80" y="206">Hexahedral meshes</text><text class="cmd" x="230" y="206">pfj sculpt</text>
+  <text class="s" x="56" y="233">Coreform Sculpt: 0.8 mm hex mesh of bone + cartilage,</text>
+  <text class="s" x="56" y="253">shared bone–cartilage interface</text>
+
+  <!-- 4 build -->
+  <rect class="key" x="510" y="175" width="420" height="185" rx="10"/>
+  <circle class="dot" cx="536" cy="201" r="13"/><text class="num" x="536" y="206" text-anchor="middle">4</text>
+  <text class="t" x="560" y="206">Model assembly</text><text class="cmd" x="690" y="206">pfj build</text>
+  <text class="s" x="536" y="233">• Patellar tendon and quadriceps (VI) membranes</text>
+  <text class="s" x="536" y="252">• Rigid bodies with mass and inertia</text>
+  <text class="s" x="536" y="271">• Femur axes from the bony epicondyles</text>
+  <text class="s" x="536" y="290">• MPFL, tibial plane tangent to both condyles</text>
+  <text class="s" x="536" y="309">• Contact, steps, boundary conditions, loads</text>
+  <text class="s" x="536" y="335">→ run-ready Abaqus job + QC image + build report</text>
+
+  <!-- 5 run -->
+  <rect class="box" x="30" y="300" width="420" height="95" rx="10"/>
+  <circle class="dot" cx="56" cy="326" r="13"/><text class="num" x="56" y="331" text-anchor="middle">5</text>
+  <text class="t" x="80" y="331">Simulation</text><text class="cmd" x="180" y="331">pfj run</text>
+  <text class="s" x="56" y="358">Abaqus/Explicit: squat from 0 to 90° of knee flexion,</text>
+  <text class="s" x="56" y="378">patella free, driven by quadriceps and tendon</text>
+
+  <!-- 6 post -->
+  <rect class="out" x="30" y="430" width="420" height="150" rx="10"/>
+  <circle class="dot" cx="56" cy="456" r="13" style="fill:#00a884"/><text class="num" x="56" y="461" text-anchor="middle">6</text>
+  <text class="t" x="80" y="461">Contact results</text><text class="cmd" x="210" y="461">pfj post</text>
+  <text class="s" x="56" y="488">CSV files, every frame and articular facet:</text>
+  <text class="s" x="56" y="508">contact pressure, contact area, contact force,</text>
+  <text class="s" x="56" y="528">pressure distribution, centre of pressure,</text>
+  <text class="s" x="56" y="548">for patella and femur through the squat</text>
+
+  <!-- variants / troubleshooting -->
+  <rect class="side" x="510" y="395" width="420" height="80" rx="10"/>
+  <text class="t" x="530" y="422">Model variants</text>
+  <text class="s" x="530" y="446">e.g. TTO (tibial tubercle osteotomy): same patient,</text>
+  <text class="s" x="530" y="464">tendon insertion moved, built and run the same way</text>
+
+  <rect class="side" x="510" y="495" width="420" height="85" rx="10"/>
+  <text class="t" x="530" y="522">Troubleshooting tools</text>
+  <text class="s" x="530" y="546">Fix pinched cartilage surfaces, distorted elements</text>
+  <text class="s" x="530" y="564">and initial patella penetration, then re-run</text>
+
+  <!-- arrows -->
+  <path class="arr" d="M450,85 L506,85"/>
+  <path class="arr" d="M720,140 C720,160 300,150 240,171"/>
+  <path class="arr" d="M450,222 L506,240"/>
+  <path class="arr" d="M600,360 C560,380 470,360 452,350"/>
+  <path class="arr" d="M240,395 L240,426"/>
+  <path class="arr" d="M720,395 L720,362"/>
+</svg>
