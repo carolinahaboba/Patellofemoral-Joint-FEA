@@ -101,6 +101,15 @@ quadriceps (RF), inferior patella (INFPAT), superior patella (SUPPAT) and tibial
 | Tendon / quadriceps attachments | read from the patient's own soft tissue | proposed by fixed rules from the bone shape; can be adjusted by hand |
 | Personalisation | patient-specific bones and cartilage, and patient-specific soft-tissue attachment points (landmarks); the soft tissue itself is idealised | patient-specific bones and cartilage; attachment points estimated from the bone shape (approximately patient-specific); the soft tissue itself is idealised |
 
+**How landmarks are identified.** All automatic landmarks are found with deterministic
+geometric rules on the segmented surfaces (extreme points along anatomical directions, with
+fixed offsets in mm), so the same segmentation always gives the same model, with no training
+data or random steps. The femur axes and the femoral MPFL attachment come from the bony
+epicondyles (the most medial and most lateral points of the femur bone, away from the
+cartilage), and in option B the tendon and quadriceps rows are the most anterior points of the
+patella, tibial tubercle and femur at set heights (all rules in
+[docs/AUTOMATION_RULES.md](docs/AUTOMATION_RULES.md)).
+
 The choice affects the results. The contact area and pressures depend strongly on where the
 soft tissue is attached. In validation models, hand adjustments of a few millimetres (the
 quadriceps position and other assembly choices) changed the contact area by up to about
