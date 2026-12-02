@@ -1,3 +1,4 @@
+"""Test setup: headless matplotlib, and the repository and tests folders on the import path."""
 import os
 import sys
 

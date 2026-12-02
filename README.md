@@ -1,6 +1,7 @@
 # PFJ-FEA
 
-[![tests](https://github.com/carolinahaboba/PFJ-FEA/actions/workflows/tests.yml/badge.svg)](https://github.com/carolinahaboba/PFJ-FEA/actions/workflows/tests.yml)
+[![tests](https://github.com/carolinahaboba/Patellofemoral-Joint-FEA/actions/workflows/tests.yml/badge.svg)](https://github.com/carolinahaboba/Patellofemoral-Joint-FEA/actions/workflows/tests.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 ![version](https://img.shields.io/badge/version-1.0.0-blue)
 ![python](https://img.shields.io/badge/python-3.8%2B-blue)
 
@@ -18,7 +19,8 @@ MATLAB.
 **Contents:** [Highlights](#highlights) · [Verification](#verification) ·
 [Requirements](#requirements) · [Quick start](#quick-start) ·
 [Procedure](#procedure-step-by-step) · [Troubleshooting](#7-troubleshooting) ·
-[Documentation](#documentation) · [Contact](#contact)
+[Documentation](#documentation) · [Related repositories](#related-repositories) ·
+[Contact](#contact)
 
 ## Highlights
 
@@ -121,11 +123,12 @@ into Notepad first and check it.
 Needs Git for Windows and Python ≥ 3.8 (check with `python --version`).
 ```
 cd C:\AbaqusTemp
-git clone https://github.com/carolinahaboba/PFJ-FEA.git
+git clone https://github.com/carolinahaboba/Patellofemoral-Joint-FEA.git PFJ-FEA
 cd PFJ-FEA
 python -m pip install -r requirements.txt
 python -m pip install pyvista          (for the 3D landmark picker)
 ```
+The repository is cloned into a folder named `PFJ-FEA`; the commands below assume that name.
 The Abaqus command is `abq2024` and Sculpt's MPI is in `C:\Program Files\Microsoft MPI`. If
 your computer differs, change `pfj\config.py` (`abaqus: command`, `sculpt: mpiexec`).
 
@@ -359,6 +362,14 @@ its default and an example: [docs/CASE_FILE.md](docs/CASE_FILE.md).
 * [docs/OUTPUT_CSV.md](docs/OUTPUT_CSV.md): the result files.
 * [docs/MATLAB_PORT_NOTES.md](docs/MATLAB_PORT_NOTES.md): the soft-tissue construction.
 
+## Related repositories
+
+* [PFJ-FEA-GridPostProcessing](https://github.com/carolinahaboba/PFJ-FEA-GridPostProcessing): turns the CSV files of `post` into 3 × 3 patella and
+  trochlea contact grids, tables for statistics, GIFs, 15° window figures and comparisons
+  between models of the same knee (e.g. NoTTO vs TTO, automatic vs hand-built).
+* [TKA-wear-simulation-FEA](https://github.com/carolinahaboba/TKA-wear-simulation-FEA):
+  finite element wear simulation of total knee replacement inserts (ISO 14243-1).
+
 ## Patient data
 
 This repository contains code only. `.gitignore` blocks segmentation, landmark, mesh, model,
@@ -393,6 +404,10 @@ tests/              automated tests on a synthetic knee
 
 If you use PFJ-FEA, please cite it (see [CITATION.cff](CITATION.cff); GitHub shows a
 "Cite this repository" button).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Third-party software used by the pipeline (e.g. Abaqus, Coreform Sculpt) keeps its own licence.
 
 ## Contact
 

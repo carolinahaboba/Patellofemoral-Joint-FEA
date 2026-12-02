@@ -297,7 +297,6 @@ def interactive(cfg, start, previous=None, _test=False, start_label="the automat
     pl = pv.Plotter(window_size=(1400, 950), off_screen=_test,
                     title="PFJ-FEA - landmark points (patient %s)" % cfg["id"])
     _scene(pl, M)
-    actors = {}
 
     def pts_now():
         return {s: np.linspace(ends[s][0], ends[s][1], 4) for s in SETS}

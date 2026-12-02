@@ -29,7 +29,6 @@ Definitions
   force               = sum(p*A) of contacting facets (N)
 """
 from __future__ import print_function, division
-import sys
 import numpy as np
 from odbAccess import openOdb
 import pfj_config as C

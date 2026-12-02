@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+* MIT licence (LICENSE, README, CITATION.cff).
+* Documentation: links updated to the repository name `Patellofemoral-Joint-FEA` (cloned
+  into a folder named `PFJ-FEA`), companion repositories listed in the README.
+* Code clean-up: unused imports and variables removed (no change in behaviour).
+
 ## 1.0.0 – 2026-12-02
 
 First public release.

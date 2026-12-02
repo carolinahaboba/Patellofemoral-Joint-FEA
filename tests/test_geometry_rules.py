@@ -1,3 +1,4 @@
+"""Geometric rules of the build: landmark rows, epicondyles, tibial plane, cartilage surfaces."""
 import numpy as np
 
 from pfj import landmarks, mesh, soft_tissue
