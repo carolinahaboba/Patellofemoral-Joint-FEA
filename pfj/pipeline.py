@@ -44,18 +44,18 @@ def build_soft_tissue(cfg, points):
         nT, nN, _ = soft["tendon"].shape
         hand = soft_tissue_from_inp(src, nT, nN)
         soft["tendon"], soft["vi"] = hand["tendon"], hand["vi"]
-        log("  tendon + VI node positions taken from the hand-built job %s" % src)
+        log("  tendon + quadriceps membrane node positions taken from the job %s" % src)
     t = cfg["soft_tissue"].get("vi_translate")
     if t:
         soft["vi"] = soft["vi"] + np.asarray(t, float)
-        log("  VI translated by %s mm" % list(t))
+        log("  quadriceps membrane translated by %s mm" % list(t))
     return soft
 
 
 def build_model(cfg):
     f = cfg["files"]
     m = cfg["materials"]
-    log("Case %s, variant %s  (%s)" % (cfg["id"], cfg.get("variant", ""), cfg["case_dir"]))
+    log("Patient %s, variant %s  (%s)" % (cfg["id"], cfg.get("variant", ""), cfg["case_dir"]))
     points = read_points(cfg)
     for k, v in points.items():
         log("  points %-7s %d" % (k, len(v)))
@@ -64,7 +64,7 @@ def build_model(cfg):
     if cfg["soft_tissue"].get("tto_anterior_mm"):
         log("  TTO: tendon insertion moved %.1f mm anterior" % cfg["soft_tissue"]["tto_anterior_mm"])
 
-    log("Soft tissue (%s: patellar tendon + VI from %s points)"
+    log("Soft tissue (%s: patellar tendon + quadriceps membrane from %s points)"
         % ("exactly between the point rows" if cfg["soft_tissue"].get("geometry") == "points"
            else "ST.m port", cfg["soft_tissue"]["vi_source"]))
     soft = build_soft_tissue(cfg, points)
@@ -186,15 +186,15 @@ def write_report(cfg, model, path):
     fm, pm = model["femur_mass"], model["patella_mass"]
     cs = model["csys"]
     pl = model["plane"]
-    L = ["PFJ-FEA build report - case %s" % cfg["id"], "=" * 50,
+    L = ["PFJ-FEA build report - patient %s" % cfg["id"], "=" * 50,
          "knee side                 : %s" % model["side"],
-         ("tendon / VI geometry      : exactly between the point rows (geometry: points)"
+         ("tendon / quadriceps       : exactly between the point rows (geometry: points)"
           if cfg["soft_tissue"].get("geometry") == "points" else
-          "VI built from             : %s points (AP shift %.1f mm, raise %.1f mm)"
+          "quadriceps membrane from : %s points (AP shift %.1f mm, raise %.1f mm)"
           % (cfg["soft_tissue"]["vi_source"], cfg["soft_tissue"]["vi_ap_shift"],
              cfg["soft_tissue"]["raise_muscle_new"])),
-         "VI translated             : %s" % (cfg["soft_tissue"].get("vi_translate") or "no"),
-         "tendon + VI from          : %s" % (cfg["soft_tissue"].get("from_inp") or "ST.m port"),
+         "quadriceps translated     : %s" % (cfg["soft_tissue"].get("vi_translate") or "no"),
+         "tendon + quadriceps from  : %s" % (cfg["soft_tissue"].get("from_inp") or "ST.m port"),
          "landmark points           : %s" % ("automatic proposals" if cfg.get("points_source")
                                              == "proposal" else (cfg["point_dirs"].get("RF")
                                                                  or cfg["point_dirs"].get("VI"))),
@@ -259,7 +259,7 @@ def qc_plot(cfg, model, path):
         for k in range(tendon.shape[0]):
             ax.plot(tendon[k, :, i], tendon[k, :, j], c="tab:green", lw=0.6)
             ax.plot(vi[k, :, i], vi[k, :, j], c="tab:red", lw=0.6)
-        ax.plot(vi[:, -1, i], vi[:, -1, j], "k.", ms=3, label="femur pin (VI end)")
+        ax.plot(vi[:, -1, i], vi[:, -1, j], "k.", ms=3, label="femur pin (quadriceps end)")
         for pn, fn in model["mpfl"]:
             p = model["patella"].coords([pn])[0]
             q = model["femur"].coords([fn])[0]
@@ -286,7 +286,7 @@ def qc_plot(cfg, model, path):
         if j == 1:
             ax.invert_yaxis()
     axs[0].legend(loc="upper left", fontsize=7, markerscale=10)
-    fig.suptitle("Case %s (%s knee): green = patellar tendon, red = VI, purple = MPFL, "
+    fig.suptitle("Patient %s (%s knee): green = patellar tendon, red = quadriceps membrane, purple = MPFL, "
                  "stars = epicondyles, triangles = plane contact on the condyles, arrows = femur CSYS" % (cfg["id"], model["side"]))
     fig.tight_layout()
     fig.savefig(path, dpi=130)

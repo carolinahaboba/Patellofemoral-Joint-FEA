@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: Haboba
     given-names: Carolina
-version: 0.1.0
-date-released: 2026-12-01
+version: 1.0.0
+date-released: 2026-12-02
 repository-code: "https://github.com/carolinahaboba/PFJ-FEA"
 keywords:
   - patellofemoral joint

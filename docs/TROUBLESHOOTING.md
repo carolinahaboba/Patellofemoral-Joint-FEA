@@ -58,8 +58,8 @@ cartilage in Slicer/Geomagic, then `sculpt` + `build` again).
 To switch the repair off again, delete the two lines `mesh:` / `repair_articular: true` from
 `pfj_case.yaml`.
 
-If `fixsurface` reports **0 faces removed** and the error is still there, send the femur
-`.e` file and the `.msg` file to Claude.
+If `fixsurface` reports **0 faces removed** and the error is still there, please contact the
+author (see README, Contact) and include the femur `.e` file and the `.msg` file.
 
 ---
 

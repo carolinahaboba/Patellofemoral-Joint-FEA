@@ -1,5 +1,9 @@
 # PFJ-FEA
 
+[![tests](https://github.com/carolinahaboba/PFJ-FEA/actions/workflows/tests.yml/badge.svg)](https://github.com/carolinahaboba/PFJ-FEA/actions/workflows/tests.yml)
+![version](https://img.shields.io/badge/version-1.0.0-blue)
+![python](https://img.shields.io/badge/python-3.8%2B-blue)
+
 **Automated patient-specific finite element models of the patellofemoral joint.**
 
 PFJ-FEA turns the segmented bones and cartilage of a knee into a run-ready Abaqus/Explicit
@@ -318,7 +322,8 @@ everything runs unattended.
 ## 6. The patient settings file `pfj_case.yaml`
 Each patient folder gets a small text file `pfj_case.yaml`. It holds the knee side, plus any
 setting changed for that patient (variants, picked points, precision, troubleshooting
-fixes). Open it with Notepad. Delete a line to go back to the default.
+fixes). Open it with Notepad. Delete a line to go back to the default. Every setting, with
+its default and an example: [docs/CASE_FILE.md](docs/CASE_FILE.md).
 
 ## 7. Troubleshooting
 * **Sculpt hangs after an ERROR:** press Ctrl + C (or close the window), then run
@@ -348,6 +353,7 @@ fixes). Open it with Notepad. Delete a line to go back to the default.
 
 * [docs/AUTOMATION_RULES.md](docs/AUTOMATION_RULES.md): how each manual step became a rule,
   and how it was checked.
+* [docs/CASE_FILE.md](docs/CASE_FILE.md): every per-patient setting in `pfj_case.yaml`.
 * [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): known Abaqus errors, why they happen,
   and the fix commands.
 * [docs/OUTPUT_CSV.md](docs/OUTPUT_CSV.md): the result files.
@@ -358,6 +364,13 @@ fixes). Open it with Notepad. Delete a line to go back to the default.
 This repository contains code only. `.gitignore` blocks segmentation, landmark, mesh, model,
 result and image files, so patient data stays on the lab computers. The only data file is
 `pfj/data/template.inp` (materials and loading curves, no patient data).
+
+## Tests
+
+`tests/` builds complete models from a small synthetic knee (boxes, no patient data) and
+checks the geometric rules: landmark rows, epicondyles, tibial plane, cartilage surfaces, and
+the written Abaqus job. They run automatically on every push (badge at the top). To run them
+locally: `python -m pip install pytest`, then `python -m pytest tests`.
 
 ## Repository layout
 ```
@@ -373,6 +386,7 @@ pfj/                Python package (no Abaqus needed)
   data/template.inp   materials and loading curves
 abaqus/             Abaqus Python scripts (result extraction, .inp -> .cae)
 docs/               documentation and the workflow diagram
+tests/              automated tests on a synthetic knee
 ```
 
 ## Citation

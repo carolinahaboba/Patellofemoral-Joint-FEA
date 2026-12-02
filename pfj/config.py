@@ -57,8 +57,8 @@ DEFAULTS = {
         "method": "condyles",          # tangent to both condyles (lowest cartilage points);
                                        # "stm" = through the 3 ST.m points (older models)
         "gap": 0.0,                    # mm between plane and lowest femoral cartilage node
-        "half_length": [80.0, 82.5],
-        "point": None, "normal": None,  # validation: exact plane of a hand-built job   # profile extent (mm) behind / in front of the cartilage centre
+        "half_length": [80.0, 82.5],   # profile extent (mm) behind / in front of the cartilage centre
+        "point": None, "normal": None,  # exact plane (e.g. from a hand-built job)
     },
     "mpfl": {
         "n_wires": 3, "spacing": 1.75, "patella_band": 3.0,

@@ -57,7 +57,7 @@ def ask_side(case, cli_side):
         side = cli_side.upper()
     elif str(cfg["side"]).upper() in ("L", "R"):
         side = str(cfg["side"]).upper()
-        print("Case %s: knee side %s (from pfj_case.yaml)" % (cfg["id"], side))
+        print("Patient %s: knee side %s (from pfj_case.yaml)" % (cfg["id"], side))
         return side
     else:
         hint = ""
@@ -66,7 +66,7 @@ def ask_side(case, cli_side):
         except Exception:
             pass
         while True:
-            a = input("Case %s (%s): is this a LEFT or RIGHT knee? [L/R]%s: "
+            a = input("Patient %s (%s): is this a LEFT or RIGHT knee? [L/R]%s: "
                       % (cfg["id"], os.path.basename(cfg["case_dir"]),
                          ("  (VM/VL points suggest %s)" % hint) if hint else "")).strip().upper()
             if a in ("L", "R", "LEFT", "RIGHT"):
@@ -75,7 +75,7 @@ def ask_side(case, cli_side):
     if side not in ("L", "R"):
         raise SystemExit("side must be L or R")
     path = config.save_side(cfg["case_dir"], side)
-    print("Case %s: knee side %s (saved in %s)" % (cfg["id"], side, path))
+    print("Patient %s: knee side %s (saved in %s)" % (cfg["id"], side, path))
     return side
 
 
@@ -295,7 +295,7 @@ def cmd_fixsurface(case, a):
     vertices and sharp folds at the cartilage rim are left out of CARTILAGEART) and saves
     the setting in pfj_case.yaml so later builds keep it. See docs/TROUBLESHOOTING.md."""
     path = config.set_case_value(case, "mesh", "repair_articular", "true")
-    print("Articular surface repair switched on for this case (saved in %s)" % path)
+    print("Articular surface repair switched on for this patient (saved in %s)" % path)
     for v in each_variant(case, a):
         pipeline.build(v)
     print('\nNow run the job again:  python -m pfj run "<patient folder path>"   '
@@ -482,7 +482,7 @@ def main(argv=None):
     if not getattr(a, "cases"):
         ap.error("give the patient folder path (in quotes)")
     if a.side and len(a.cases) > 1:
-        raise SystemExit("--side applies to one case at a time")
+        raise SystemExit("--side applies to one patient folder at a time")
     # the knee side is settled first, for every case, before any long step starts
     if a.command in NEEDS_SIDE:
         for case in a.cases:

@@ -5,7 +5,7 @@
 
 Each point set is a straight row of 4 evenly spaced points with 3 handles (two ends + the
 middle, which moves the whole row). It starts from the automatic proposal, from the MRI
-(Slicer) points of the patient folder, or from the points saved last time (asked at the start). The patellar tendon and the VI start and end exactly on the rows
+(Slicer) points of the patient folder, or from the points saved last time (asked at the start). The patellar tendon and the quadriceps membrane start and end exactly on the rows
 (soft_tissue: geometry: points) and are rebuilt every time a handle is released. Save with the S key: the points are written as
 Slicer-style .fcsv files in <patient folder>/picked_points/<SET>/, and pfj_case.yaml is pointed to
 them. The original Slicer folders are not touched; delete the `points:` lines in
@@ -274,7 +274,7 @@ def image(cfg, pts, path, previous=None, size=(1500, 900)):
             pl.camera.position = c + np.array([320.0 * side, 0, 0])
         pl.add_text("%s view" % view, font_size=10)
     pl.subplot(0, 0)
-    legend = [["%s" % s, COLORS[s]] for s in SETS] + [["tendon", "#7b3f00"], ["VI", "#b8860b"]]
+    legend = [["%s" % s, COLORS[s]] for s in SETS] + [["tendon", "#7b3f00"], ["quadriceps", "#b8860b"]]
     if previous:
         legend.append(["MRI points (Slicer)", "#333333"])
     pl.add_legend(legend, bcolor="white", size=(0.22, 0.25))
@@ -295,7 +295,7 @@ def interactive(cfg, start, previous=None, _test=False, start_label="the automat
     ends = {s: [np.array(e) for e in soft_tissue.row_ends(start[s])] for s in SETS}
     order = [(s, k) for s in SETS for k in ("a", "b", "mid")]
     pl = pv.Plotter(window_size=(1400, 950), off_screen=_test,
-                    title="PFJ-FEA - landmark points (case %s)" % cfg["id"])
+                    title="PFJ-FEA - landmark points (patient %s)" % cfg["id"])
     _scene(pl, M)
     actors = {}
 
@@ -312,9 +312,9 @@ def interactive(cfg, start, previous=None, _test=False, start_label="the automat
             st = build_preview(P, bones, cfg)
             pl.add_mesh(_lines(st["tendon"]), color="#7b3f00", line_width=3, name="tendon")
             pl.add_mesh(_lines(st["vi"]), color="#b8860b", line_width=3, name="vi")
-            msg = "tendon + VI updated"
+            msg = "tendon + quadriceps updated"
         except Exception as e:                                   # keep the window alive
-            msg = "cannot build tendon/VI with these points: %s" % e
+            msg = "cannot build tendon/quadriceps with these points: %s" % e
         pl.add_text(msg, position="lower_left", font_size=9, name="msg")
 
     widgets = []
@@ -385,14 +385,14 @@ def interactive(cfg, start, previous=None, _test=False, start_label="the automat
         pl.add_text(label, position=(60, y + 6), font_size=11)
     button(save, "SAVE points", 90, "green")
     button(reset, "RESET to the starting points (%s)" % start_label, 40, "grey")
-    legend = [[s, COLORS[s]] for s in SETS] + [["tendon", "#7b3f00"], ["VI", "#b8860b"]]
+    legend = [[s, COLORS[s]] for s in SETS] + [["tendon", "#7b3f00"], ["quadriceps", "#b8860b"]]
     if previous:
         legend.append(["MRI points (Slicer)", "#333333"])
     pl.add_legend(legend, bcolor="white", size=(0.16, 0.2), loc="upper left")
     pl.add_text("Start: %s.  Already good? Just click SAVE." % start_label,
                 position="lower_right", font_size=10)
     pl.add_text("Each row: drag an END sphere to change width/direction, the WHITE middle "
-                "sphere to move the whole row.\nTendon and VI start/end exactly on the rows "
+                "sphere to move the whole row.\nTendon and quadriceps start/end exactly on the rows "
                 "and update on release. Rotate: left-drag on empty space; zoom: wheel.",
                 position="upper_right", font_size=9)
     redraw()

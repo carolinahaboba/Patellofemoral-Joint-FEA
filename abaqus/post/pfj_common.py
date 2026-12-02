@@ -117,7 +117,7 @@ def base_type(etype):
         return "hex"
     if e.startswith(("C3D6", "C3D15", "SC6")):
         return "wedge"
-    raise ValueError("Unsupported element type %r - send Claude this message" % etype)
+    raise ValueError("Unsupported element type %r - please %s" % (etype, "contact the author (see README, Contact)"))
 
 
 def _flat(seq):
@@ -158,7 +158,7 @@ def get_facets(surf, ncoord):
     if len(F) == 0:                              # some ODBs give no face list for shells
         F = [None] * len(E)
     if len(E) != len(F):
-        raise ValueError("element/face count mismatch (%d vs %d) - send Claude this message"
+        raise ValueError("element/face count mismatch (%d vs %d) - please contact the author (see README, Contact)"
                          % (len(E), len(F)))
     facets = []
     n_shell = 0
@@ -323,7 +323,7 @@ def flexion_angles(odb, frames, cfg):
     if np.max(np.abs(ang)) < 5.0:
         print("    WARNING: flexion range < 5 deg - check RP_SET / FLEX_UR_COMPONENT")
     if np.any(np.diff(ang) < -0.5):
-        print("    WARNING: flexion angle is not monotonic - tell Claude")
+        print("    WARNING: flexion angle is not monotonic - please contact the author (see README, Contact)")
     return ang
 
 
