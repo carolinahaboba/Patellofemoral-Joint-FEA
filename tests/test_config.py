@@ -1,3 +1,4 @@
+"""Case file reader: the built-in YAML subset and the per-patient settings."""
 from pfj import config
 
 

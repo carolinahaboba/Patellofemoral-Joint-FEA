@@ -19,5 +19,6 @@ in contact if its pressure is > 0.
 | `grid_pressure_<ID>.csv` | patient, region, flex_angle, frame, row, col, mean_press, mean_press_contact, contact_area, peak_press, force | patella 3 × 3 grid per frame: mean pressure over the whole cell and over its contacting facets, contact area, peak nodal pressure, force (Σ p·A) |
 | `peak_track.csv` | patient, region, flex_angle, frame, peak_pd_norm, peak_ml_norm, peak_value | per frame: flexion angle, position (0–1) and value of the patella's peak pressure |
 
-These files are generic: any contact metric can be computed from them. The Rush analyses
-(trochlea grid, 15° bands, figures) are in the repository PFJ-FEA-RushPostProcessing.
+These files are generic: any contact metric can be computed from them. The grid analyses
+(patella and trochlea grids, 15° bands, figures, model comparisons) are in the companion
+repository [PFJ-FEA-GridPostProcessing](https://github.com/carolinahaboba/PFJ-FEA-GridPostProcessing).

@@ -142,7 +142,7 @@ def condyle_low_points(fem_cart_xyz, csys, normal=None, iters=10):
     """Lowest point of the medial and of the lateral condyle cartilage (the two halves split at
     the epicondyle midpoint), measured along -normal (start: -femur z). Iterated so that the
     final plane is tangent to both condyles."""
-    x, y, z = csys["x"], csys["y"], csys["z"]
+    x, y = csys["x"], csys["y"]
     # antero-posterior direction of the plane: the femur's anterior direction made
     # HORIZONTAL (scan z removed). The femur y axis points to the patella centre, which
     # sits higher than the epicondyles, so using y itself would slope the plane in the

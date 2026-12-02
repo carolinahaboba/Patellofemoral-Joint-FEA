@@ -21,7 +21,7 @@ Options
   --odb <file.odb>      post: extract any other .odb (e.g. a model built by hand)
 
 Grids, tables, GIFs, 15-degree figures and model comparisons are in the separate repository
-PFJ-FEA-RushPostProcessing, which reads the CSV files written by `post`.
+PFJ-FEA-GridPostProcessing, which reads the CSV files written by `post`.
 """
 import argparse
 import json

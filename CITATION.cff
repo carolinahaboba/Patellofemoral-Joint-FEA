@@ -2,12 +2,13 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "PFJ-FEA: automated patient-specific finite element models of the patellofemoral joint"
 type: software
+license: MIT
 authors:
   - family-names: Haboba
     given-names: Carolina
 version: 1.0.0
 date-released: 2026-12-02
-repository-code: "https://github.com/carolinahaboba/PFJ-FEA"
+repository-code: "https://github.com/carolinahaboba/Patellofemoral-Joint-FEA"
 keywords:
   - patellofemoral joint
   - finite element analysis
