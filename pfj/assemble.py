@@ -116,7 +116,7 @@ def membrane_part(lines, name, pts, n_len_elems, material, thickness):
 
 def _template_body(path):
     """Everything after *End Assembly in the template: amplitudes, materials, contact props."""
-    with open(path) as f:
+    with open(path, encoding="latin-1") as f:
         txt = f.read().splitlines()
     for i, l in enumerate(txt):
         if l.strip().upper().startswith("*END ASSEMBLY"):
