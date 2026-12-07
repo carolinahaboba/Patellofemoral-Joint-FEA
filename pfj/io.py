@@ -65,7 +65,7 @@ def read_fcsv(path):
     """All control points in one Slicer .fcsv file -> (k,3) array (file coordinates)."""
     pts = []
     coord_sys = "LPS"
-    with open(path) as f:
+    with open(path, encoding="latin-1") as f:
         for line in f:
             line = line.strip()
             if not line:
@@ -90,7 +90,7 @@ def read_fcsv(path):
 def read_mrk_json(path):
     """Slicer >= 4.11 markups file (.mrk.json) -> (k,3) LPS points."""
     import json
-    with open(path) as f:
+    with open(path, encoding="latin-1") as f:
         js = json.load(f)
     pts = []
     for mk in js.get("markups", []):
@@ -142,7 +142,7 @@ def read_inp_mesh(path):
       elements: {elset_name: (type, conn (m, 1+nn) int incl. element id)}
     Only *NODE and *ELEMENT blocks are read; everything else is ignored.
     """
-    with open(path) as f:
+    with open(path, encoding="latin-1") as f:
         lines = f.read().splitlines()
     kw = [i for i, l in enumerate(lines) if l.startswith("*") and not l.startswith("**")]
     kw.append(len(lines))

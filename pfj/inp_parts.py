@@ -23,7 +23,7 @@ def parse(path):
     transform = None
     wires, settings = [], {}
     pending = None
-    with open(path) as f:
+    with open(path, encoding="latin-1") as f:      # any byte: CAE may write non-ASCII names
         lines = f.read().splitlines()
     for line in lines:
         if line.startswith("**"):
