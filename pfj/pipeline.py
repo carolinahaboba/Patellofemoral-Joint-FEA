@@ -45,6 +45,11 @@ def build_soft_tissue(cfg, points):
         hand = soft_tissue_from_inp(src, nT, nN)
         soft["tendon"], soft["vi"] = hand["tendon"], hand["vi"]
         log("  tendon + quadriceps membrane node positions taken from the job %s" % src)
+        sh = cfg["soft_tissue"].get("from_inp_shift")
+        if sh:
+            soft["tendon"] = soft["tendon"] + np.asarray(sh, float)
+            soft["vi"] = soft["vi"] + np.asarray(sh, float)
+            log("  ... shifted by %s mm (the femur of that job was moved)" % list(sh))
     t = cfg["soft_tissue"].get("vi_translate")
     if t:
         soft["vi"] = soft["vi"] + np.asarray(t, float)
