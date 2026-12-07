@@ -35,6 +35,8 @@ DEFAULTS = {
         "vi_translate": None,    # [x, y, z] mm (scan axes): move the whole VI, like translating
                                  # the VI instance in Abaqus/CAE
         "from_inp": None,        # validation: take tendon + VI nodes from a hand-built job .inp
+        "from_inp_shift": None,  # [x, y, z] mm added to the from_inp nodes (the hand-built femur
+                                 #   was moved in CAE: shift back into the femur's frame)
     },
     "femur_csys": {
         "x_axis": "epicondyles",       # "epicondyles" (3D) or "axial" (projected on scan axial plane)
