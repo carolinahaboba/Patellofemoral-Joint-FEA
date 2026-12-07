@@ -159,8 +159,10 @@ git pull
   <name>_TIB-B.stl   tibia bone
   RF\  INFPAT\  SUPPAT\  TIBTUB\    option A only: 4 points each, one .fcsv per point (3D Slicer)
 ```
-The model name is taken from the STL names (the part before `_FEM-B`):
-`<name>_FEM-B.stl` → `Job-<name>`. The bone and cartilage STLs of a structure must share the
+The STL names may also be written without the dash and with the knee side at the end, and
+the styles may be mixed: `<name>_FEM-B.stl`, `<name>_FEMB.stl`, `<name>_FEM_B.stl`,
+`<name>_FEMB_L.stl` (upper or lower case). The model name is the part before the code:
+`<name>_FEMB_L.stl` → `Job-<name>`. The bone and cartilage STLs of a structure must share the
 bone–cartilage interface (as exported from the segmentation).
 
 ### 3.2 Landmark points

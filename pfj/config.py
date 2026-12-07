@@ -5,7 +5,7 @@ import os
 import re
 
 DEFAULTS = {
-    "id": None,                 # default: STL name before _FEM-B (e.g. 123456_FEM-B.stl -> 123456)
+    "id": None,                 # default: STL name before _FEM-B / _FEMB (123456_FEMB_L.stl -> 123456)
     "side": None,               # "L" or "R". Asked at the start of the first run and saved here
     "files": {                  # relative to the patient folder; null = auto-detect
         "femur_bone_stl": None, "femur_cart_stl": None, "patella_bone_stl": None,
@@ -219,18 +219,49 @@ def _find_one(case_dir, patterns, what, required=True):
                             % (what, [os.path.basename(h) for h in hits], CASE_FILE))
 
 
+def _stl_re(suf):
+    """'FEM-B' -> regex for the STL names that are accepted: 123_FEM-B.stl, 123_FEMB.stl,
+    123_FEM_B.stl, and the same with the knee side at the end (123_FEMB_L.stl)."""
+    part, letter = suf.split("-")
+    return re.compile(r"(^|[_\-\s])%s[-_\s]?%s([_\-\s]?([LR]))?\.stl$" % (part, letter), re.I)
+
+
+def find_stl(case_dir, key, required=True):
+    """The STL of `key` (e.g. femur_bone_stl) in case_dir, or None (required=False)."""
+    rx = _stl_re(STL_SUFFIX[key])
+    hits = sorted(os.path.join(case_dir, x) for x in os.listdir(case_dir)
+                  if rx.search(x) and os.path.isfile(os.path.join(case_dir, x)))
+    if len(hits) == 1:
+        return hits[0]
+    if not hits and not required:
+        return None
+    suf = STL_SUFFIX[key]
+    if not hits:
+        raise FileNotFoundError("No %s found in %s (looked for *_%s.stl or *_%s.stl, optionally "
+                                "with _L/_R). Set it in %s." % (key, case_dir, suf,
+                                                                suf.replace("-", ""), CASE_FILE))
+    raise FileNotFoundError("Several candidates for %s: %s. Set it in %s."
+                            % (key, [os.path.basename(h) for h in hits], CASE_FILE))
+
+
 def resolve(cfg):
     d = cfg["case_dir"]
     f = cfg["files"]
-    for key, suf in STL_SUFFIX.items():
+    for key in STL_SUFFIX:
         if f[key]:
             f[key] = os.path.join(d, f[key])
         else:
-            f[key] = _find_one(d, ["*%s.stl" % suf, "*%s.STL" % suf], "%s (*%s.stl)" % (key, suf))
+            f[key] = find_stl(d, key)
+    # knee side written at the end of the STL names (123_FEMB_L.stl), if all of them agree
+    sides = set()
+    for key, suf in STL_SUFFIX.items():
+        m = _stl_re(suf).search(os.path.basename(f[key]))
+        sides.add(m.group(3).upper() if m and m.group(3) else None)
+    cfg["stl_side"] = sides.pop() if len(sides) == 1 else None
     if not cfg["id"]:
-        # patient name = what comes before _FEM-B in the femur bone STL name
+        # patient name = what comes before _FEM-B / _FEMB (_L/_R) in the femur bone STL name
         stem = os.path.basename(f["femur_bone_stl"])
-        stem = re.sub(r"[_\-\s]*FEM-B\.stl$", "", stem, flags=re.I)
+        stem = _stl_re(STL_SUFFIX["femur_bone_stl"]).sub("", stem)
         stem = re.sub(r"[^A-Za-z0-9_\-]+", "_", stem).strip("_-")
         if not stem:
             m = re.search(r"\d+", os.path.basename(d.rstrip("/\\")))

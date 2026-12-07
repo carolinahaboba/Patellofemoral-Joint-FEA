@@ -27,3 +27,19 @@ def test_variant_merges_over_patient_settings():
     v = config.variant_cfg(cfg, "TTO")
     assert v["soft_tissue"]["tto_anterior_mm"] == 10.0
     assert v["job"] == "Job-T_TTO"
+
+
+def test_stl_names_with_and_without_dash_and_side(tmp_path):
+    import os
+    import pytest
+    for code in ("FEM-B", "FEM-C", "PAT-B", "PAT-C", "TIB-B"):
+        (tmp_path / ("11e6ef52fcb_%s_L.stl" % code.replace("-", ""))).write_text("solid x\n")
+    os.mkdir(str(tmp_path / "RF"))
+    cfg = config.load_case(str(tmp_path))
+    assert cfg["id"] == "11e6ef52fcb"
+    assert cfg["stl_side"] == "L"
+    assert cfg["files"]["femur_bone_stl"].endswith("_FEMB_L.stl")
+    assert cfg["files"]["femur_cart_stl"].endswith("_FEMC_L.stl")
+    (tmp_path / "11e6ef52fcb_FEM-B.stl").write_text("solid x\n")       # two femur bones
+    with pytest.raises(FileNotFoundError):
+        config.load_case(str(tmp_path))

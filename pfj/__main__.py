@@ -65,10 +65,12 @@ def ask_side(case, cli_side):
             hint = pipeline.landmarks.detect_side(pipeline.read_points(cfg)) or ""
         except Exception:
             pass
+        hints = (["VM/VL points suggest %s" % hint] if hint else []) + (
+            ["STL names say %s" % cfg["stl_side"]] if cfg.get("stl_side") else [])
         while True:
             a = input("Patient %s (%s): is this a LEFT or RIGHT knee? [L/R]%s: "
                       % (cfg["id"], os.path.basename(cfg["case_dir"]),
-                         ("  (VM/VL points suggest %s)" % hint) if hint else "")).strip().upper()
+                         ("  (%s)" % "; ".join(hints)) if hints else "")).strip().upper()
             if a in ("L", "R", "LEFT", "RIGHT"):
                 side = a[0]
                 break

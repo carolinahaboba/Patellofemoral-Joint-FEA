@@ -30,7 +30,7 @@ abaqus:
 | Setting | Default | Meaning |
 |---|---|---|
 | `side: L` / `side: R` | asked at the first `build` | knee side. Medial and lateral (MPFL side, internal/external rotation sign) follow from it. |
-| `id: "123456"` | the STL name before `_FEM-B` | model name: `Job-<id>` |
+| `id: "123456"` | the STL name before `_FEM-B` / `_FEMB` | model name: `Job-<id>` |
 | `variants: [NoTTO, TTO]` | `[NoTTO]` | which models `build` / `run` / `post` / `all` make for this patient |
 
 ## Landmark points
