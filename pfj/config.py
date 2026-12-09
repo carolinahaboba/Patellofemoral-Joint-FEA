@@ -51,6 +51,8 @@ DEFAULTS = {
     "points_source": "folders",        # "folders" (Slicer / picked) or "proposal" (automatic)
     "mesh": {
         "repair_articular": False,     # troubleshooting: set by  python -m pfj fixsurface
+        "from_inp": None,              # validation: femur + patella meshes of a hand-built job
+                                       #   .inp instead of the Sculpt meshes
     },
     "patella": {
         "translate": None,             # troubleshooting: [x, y, z] mm, set by fix-penetration

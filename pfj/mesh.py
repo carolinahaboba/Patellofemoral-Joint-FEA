@@ -11,8 +11,13 @@ volume), and all surfaces are rebuilt from the mesh topology:
   CartilageArt  cartilage boundary faces NOT touching bone (articular side)
   cart_back     cartilage faces shared with bone
   Bone_Surf_fem bone boundary faces NOT touching cartilage
+
+or from the femur / patella part of a hand-built Abaqus/CAE job (validation: the same mesh as
+the hand-built model). Those parts have no bone hexes (deleted in CAE), only the cartilage
+hexes and the bone shells; the bone volume for the mass is then the volume inside the shells.
 """
 import os
+import re
 
 import numpy as np
 
@@ -31,7 +36,8 @@ class Part:
         self.name = name
         self.node_ids = node_ids        # (n,)
         self.xyz = xyz                  # (n,3)
-        self.bone = bone                # (m,9) C3D8R [id, n1..n8] (kept for mass props only)
+        self.bone = bone                # (m,9) C3D8R [id, n1..n8] (kept for mass props only);
+                                        # None for a part taken from a job (shells only)
         self.cart = cart                # (k,9) C3D8R
         self.skin = skin                # (s,5) S4R [id, n1..n4], outward normals
         self._idx = np.zeros(node_ids.max() + 1, dtype=int)
@@ -54,12 +60,33 @@ class Part:
         n = np.vstack(out_n)
         return e, f, np.sort(n, axis=1), n
 
+    def _canon(self):
+        """Node id -> one id per position (nodes at the same place, to 1e-4 mm, share it)."""
+        q = np.round(self.xyz / 1e-4).astype(np.int64)
+        _, inv = np.unique(q, axis=0, return_inverse=True)
+        c = np.zeros(self.node_ids.max() + 1, dtype=np.int64)
+        c[self.node_ids] = inv.ravel()
+        return c
+
     def _classify(self):
-        be, bf, bk, bn = self._faces(self.bone)
         ce, cf, ck, cn = self._faces(self.cart)
-        bk_u, b_cnt = np.unique(bk, axis=0, return_counts=True)
+        if self.bone is not None:
+            be, bf, bk, bn = self._faces(self.bone)
+            bk_u, b_cnt = np.unique(bk, axis=0, return_counts=True)
+            b_bnd = bk_u[b_cnt == 1]
+        else:
+            # no bone hexes (part of a hand-built job): the bone boundary is the shell skin.
+            # Faces are matched by node position, in case the shells and the cartilage do not
+            # share their nodes at the interface.
+            canon = self._canon()
+            bn = self.skin[:, 1:]
+            bk = np.sort(canon[bn], axis=1)
+            ck = np.sort(canon[cn], axis=1)
+            b_bnd = np.unique(bk, axis=0)
+        ck = ck.astype(np.int64)
+        bk = bk.astype(np.int64)
+        b_bnd = b_bnd.astype(np.int64)
         ck_u, c_cnt = np.unique(ck, axis=0, return_counts=True)
-        b_bnd = bk_u[b_cnt == 1]
         c_bnd = ck_u[c_cnt == 1]
         view = lambda a: np.ascontiguousarray(a).view(np.dtype((np.void, a.dtype.itemsize * 4))).ravel()
         b_bnd_v, c_bnd_v = view(b_bnd), view(c_bnd)
@@ -166,7 +193,8 @@ class Part:
         """Moments of the whole part as Abaqus 'Query mass properties' gives them before the
         bone solid is deleted: bone solid + cartilage + 1 mm bone shell."""
         P = lambda c: self.xyz[self._idx[c[:, 1:]]]
-        vb = _hex_moments(P(self.bone))
+        vb = _hex_moments(P(self.bone)) if self.bone is not None else \
+            closed_shell_volume_moments(P(_orient_closed(self.skin, self._canon())))
         vc = _hex_moments(P(self.cart))
         a, m1, m2 = shell_moments(P(self.skin))
         vs = (a * shell_thickness, m1 * shell_thickness, m2 * shell_thickness)
@@ -175,7 +203,8 @@ class Part:
     def summary(self):
         s = ("%s: %d nodes, %d bone hex (deleted in the job), %d cartilage hex, %d bone shells, "
              "%d articular faces, %d cartilage-bone interface faces"
-             % (self.name, len(self.node_ids), len(self.bone), len(self.cart), len(self.skin),
+             % (self.name, len(self.node_ids), len(self.bone) if self.bone is not None else 0,
+                len(self.cart), len(self.skin),
                 sum(len(v) for v in self.cart_art.values()), self.n_interface))
         fx = getattr(self, "surface_fixes", {})
         if sum(fx.values()):
@@ -184,6 +213,117 @@ class Part:
                      "; ".join(str(np.round(p, 1).tolist()) for p in self.surface_fix_xyz[:5])
                      + (" ..." if len(self.surface_fix_xyz) > 5 else "")))
         return s
+
+
+def _orient_closed(skin, canon):
+    """Shells (s,5) with one consistent orientation (neighbours run their common edge in
+    opposite directions), found by walking over the edges; the sign does not matter here."""
+    q = skin[:, 1:]
+    c = canon[q]
+    edges = {}
+    for i, r in enumerate(c):
+        for k in range(4):
+            a, b = int(r[k]), int(r[(k + 1) % 4])
+            edges.setdefault((min(a, b), max(a, b)), []).append((i, a < b))
+    flip = np.zeros(len(q), dtype=bool)
+    seen = np.zeros(len(q), dtype=bool)
+    for start in range(len(q)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        stack = [start]
+        while stack:
+            i = stack.pop()
+            r = c[i]
+            for k in range(4):
+                a, b = int(r[k]), int(r[(k + 1) % 4])
+                fwd = (a < b) != flip[i]
+                for j, fj in edges[(min(a, b), max(a, b))]:
+                    if j != i and not seen[j]:
+                        seen[j] = True
+                        flip[j] = (fj == fwd)          # same direction -> flip j
+                        stack.append(j)
+    out = skin.copy()
+    out[flip, 1:] = out[flip, 1:][:, ::-1]
+    return out
+
+
+def closed_shell_volume_moments(P):
+    """P (s,4,3) quads of a closed, consistently oriented surface -> volume, first moment,
+    second moment sum(x x^T dV) of the solid inside (sum of tetrahedra to a centre point)."""
+    c0 = P.reshape(-1, 3).mean(0)
+    V, m1, m2 = 0.0, np.zeros(3), np.zeros((3, 3))
+    for tri in ((0, 1, 2), (0, 2, 3)):
+        a, b, c = (P[:, t] - c0 for t in tri)
+        v = np.einsum("ni,ni->n", a, np.cross(b, c)) / 6.0
+        s = a + b + c
+        V += v.sum()
+        m1 += (v[:, None] * s).sum(0) / 4.0
+        m2 += np.einsum("n,nij->ij", v / 20.0,
+                        np.einsum("ni,nj->nij", a, a) + np.einsum("ni,nj->nij", b, b)
+                        + np.einsum("ni,nj->nij", c, c) + np.einsum("ni,nj->nij", s, s))
+    if V < 0:                                   # inward normals: same numbers, other sign
+        V, m1, m2 = -V, -m1, -m2
+    m2 = m2 + np.outer(c0, m1) + np.outer(m1, c0) + V * np.outer(c0, c0)
+    m1 = m1 + V * c0
+    return V, m1, m2
+
+
+def from_job_inp(path, name):
+    """Part `name` (femur / patella) of a hand-built Abaqus/CAE job: its cartilage hexes and
+    bone shells, node and element numbers as in the job, in the part's own coordinates (the
+    instance moves of that job are not applied: the patient's settings carry them)."""
+    with open(path, encoding="latin-1") as f:
+        lines = f.read().splitlines()
+    starts = {}
+    for i, l in enumerate(lines):
+        m = re.match(r"\*Part,\s*name=([^,\s]+)", l, re.I)
+        if m:
+            starts[m.group(1)] = i
+    key = [k for k in starts if k.upper() == name.upper()] or \
+          [k for k in starts if k.upper().startswith(name.upper()[:3])]
+    if len(key) != 1:
+        raise ValueError("%s: no single part for the %s (parts: %s)"
+                         % (path, name, ", ".join(starts)))
+    a = starts[key[0]]
+    b = next(i for i in range(a, len(lines)) if lines[i].upper().startswith("*END PART"))
+    m = io.mesh_from_lines(lines[a + 1:b], path, skip_unknown=True)
+    ids, xyz = m["nodes"]
+    hexes = [c for t, c in m["elements"].values() if t.startswith("C3D8")]
+    shells = [c for t, c in m["elements"].values() if t.startswith("S4")]
+    tris = [t for t, c in m["elements"].values() if t.startswith("S3")]
+    if not hexes or not shells or tris:
+        raise ValueError("%s, part %s: expected cartilage hexes and quadrilateral bone shells "
+                         "(found %d hex, %d S4, %d S3 blocks)"
+                         % (path, key[0], len(hexes), len(shells), len(tris)))
+    cart, skin = np.vstack(hexes), np.vstack(shells)
+    used = np.isin(ids, np.concatenate([cart[:, 1:].ravel(), skin[:, 1:].ravel()]))
+    part = Part(name, ids[used], xyz[used], None, cart, skin)   # without reference points
+    part.source = "%s (part %s)" % (path, key[0])
+    return part
+
+
+def load_parts(cfg):
+    """(femur, patella) of a patient: the Sculpt/Cubit meshes, or, with  mesh: from_inp: <job>
+    in pfj_case.yaml, the meshes of that (hand-built) job."""
+    mo = cfg.get("mesh") or {}
+    rep = bool(mo.get("repair_articular"))
+    src = mo.get("from_inp")
+    if src:
+        if not os.path.isabs(src):
+            src = os.path.join(cfg["case_dir"], src)
+        parts = [from_job_inp(src, k) for k in ("femur", "patella")]
+    else:
+        f = cfg["files"]
+        if not f["femur_mesh"] or not f["patella_mesh"]:
+            raise FileNotFoundError("femur/patella meshes not found (femur_%s.e, patella_%s.e): "
+                                    "run  python -m pfj sculpt  on this patient folder first"
+                                    % (cfg["id"], cfg["id"]))
+        parts = [load_part(f[k + "_mesh"], k) for k in ("femur", "patella")]
+    if rep:
+        for p in parts:
+            p.repair_articular()
+    return parts
 
 
 def _hex_volume(xyz, idx, conn):

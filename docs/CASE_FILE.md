@@ -73,6 +73,15 @@ abaqus:
 `fix-condyles` and `fix-pfcartilage` change the cartilage STL files instead (originals in
 `troubleshoot_backup\`). See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
+## Validation against a hand-built model
+
+| Setting | Meaning |
+|---|---|
+| `soft_tissue:` → `from_inp: "<job .inp>"` | patellar tendon and quadriceps membrane nodes taken from that job |
+| `mesh:` → `from_inp: "<job .inp>"` | femur and patella meshes (cartilage hexes + bone shells) taken from that job instead of the Sculpt meshes, so both models have the same mesh. The bone volume for the mass is the volume inside the bone shells |
+
+Both are written by the cohort tool of PFJ-FEA-GridPostProcessing for model B.
+
 ## Variants
 
 A variant is a second model of the same patient with some settings changed. Its results go
