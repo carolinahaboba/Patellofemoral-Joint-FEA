@@ -75,17 +75,14 @@ def build_model(cfg):
     soft = build_soft_tissue(cfg, points)
     log("  Insall-Salvati ratio (ST.m estimate): %.2f" % soft["insall_salvati"])
 
-    if not f["femur_mesh"] or not f["patella_mesh"]:
-        raise FileNotFoundError("femur/patella meshes not found (femur_%s.e, patella_%s.e): run  "
-                                "python -m pfj sculpt  on this patient folder first"
-                                % (cfg["id"], cfg["id"]))
     log("Meshes")
-    rep = bool(cfg.get("mesh", {}).get("repair_articular"))
-    if rep:
+    if cfg.get("mesh", {}).get("repair_articular"):
         log("  articular surface repair ON (troubleshooting, see docs/TROUBLESHOOTING.md)")
-    fem = mesh.load_part(f["femur_mesh"], "femur", repair=rep)
+    fem, pat = mesh.load_parts(cfg)
+    if cfg.get("mesh", {}).get("from_inp"):
+        log("  femur and patella meshes of the job %s (cartilage hexes + bone shells as in that "
+            "job; bone volume for the mass = inside the shells)" % cfg["mesh"]["from_inp"])
     log("  " + fem.summary())
-    pat = mesh.load_part(f["patella_mesh"], "patella", repair=rep)
     log("  " + pat.summary())
     pt = (cfg.get("patella") or {}).get("translate")
     if pt:

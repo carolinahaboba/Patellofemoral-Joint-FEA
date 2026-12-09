@@ -144,6 +144,12 @@ def read_inp_mesh(path):
     """
     with open(path, encoding="latin-1") as f:
         lines = f.read().splitlines()
+    return mesh_from_lines(lines, path)
+
+
+def mesh_from_lines(lines, src="", skip_unknown=False):
+    """*NODE / *ELEMENT blocks of some .inp lines (see read_inp_mesh). skip_unknown: ignore
+    element types that are not hexes or shells (e.g. MASS, ROTARYI in a CAE part)."""
     kw = [i for i, l in enumerate(lines) if l.startswith("*") and not l.startswith("**")]
     kw.append(len(lines))
     nodes = None
@@ -168,8 +174,12 @@ def read_inp_mesh(path):
             nn = {"C3D8R": 8, "C3D8": 8, "S4R": 4, "S4": 4, "S3": 3, "S3R": 3, "M3D4R": 4,
                   "C3D4": 4, "C3D10": 10}.get(et)
             if nn is None:
-                raise ValueError("Unsupported element type %s in %s" % (et, path))
+                if skip_unknown:
+                    continue
+                raise ValueError("Unsupported element type %s in %s" % (et, src))
             conn = _numbers(body).astype(int).reshape(-1, nn + 1)
+            if name in elements:                    # CAE: one block per type, no elset
+                name = "%s_%d" % (name, len(elements))
             elements[name] = (et, conn)
     return {"nodes": nodes, "elements": elements}
 
