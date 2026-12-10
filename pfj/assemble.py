@@ -203,6 +203,11 @@ def write_job(path, cfg, model):
           "*Connector Behavior, name=ConnProp-2_MPFL", "*Connector Elasticity, component=1",
           "%s," % F(ld["connector_stiffness_mpfl"])]
     L += _template_body(cfg["files"]["template"])
+    for amp in (cfg.get("amplitudes_extra") or {}).values():     # validation: as in a job
+        opt = (", " + amp["options"]) if amp.get("options") else ""
+        L.append('*Amplitude, name="%s"%s' % (amp["name"], opt))
+        v = [F(x) for x in amp["values"]]
+        L += [", ".join(v[i:i + 8]) for i in range(0, len(v), 8)]
 
     # ------------------------------------------------------------------ initial state
     rps = (("fixed femur", "Femur_1.RP-Femur"), ("fixed patella", "Patella_1.RP-Patella"),
@@ -232,14 +237,16 @@ def write_job(path, cfg, model):
     kin = cfg["kinematics"]
     ie_sign = kin["ie_sign"] if kin["ie_sign"] is not None else (-1.0 if side == "L" else 1.0)
 
-    def step_head(name, time):
+    dts = sp.get("mass_scaling_dt_steps") or [sp["mass_scaling_dt"]] * 3
+
+    def step_head(name, time, k):
         q = '"%s"' % name if " " in name else name
         return ["** ----------------------------------------------------------------", "**",
                 "** STEP: %s" % name, "**",
                 "*Step, name=%s, nlgeom=YES" % q, "*Dynamic, Explicit", ", %s" % F(time),
                 "*Bulk Viscosity", "0.06, 1.2",
                 "** Mass Scaling: Semi-Automatic", "**               Whole Model",
-                "*Fixed Mass Scaling, dt=%s, type=below min" % F(sp["mass_scaling_dt"]),
+                "*Fixed Mass Scaling, dt=%s, type=below min" % F(dts[k]),
                 "**", "** BOUNDARY CONDITIONS", "**"]
 
     def vbc(name, node, dofs, amp=None, values=None):
@@ -257,31 +264,38 @@ def write_job(path, cfg, model):
                "** HISTORY OUTPUT: H-Output-1", "**", "*Output, history, variable=PRESELECT",
                "*End Step"]
     # step 1: tibia translation (tibia pushed up into the femur by the 50 N load)
-    L += step_head("tibia transl", sp["tibia_transl_time"])
+    tib_load = ["**", "** LOADS", "**", "** Name: Load-Tibia   Type: Concentrated force",
+                "*Cload", "Tibia_1.RP-Tibia, 3, %s" % F(ld["tibia_force"])]
+    tstep = int(ld.get("tibia_force_step") or 1)
+    L += step_head("tibia transl", sp["tibia_transl_time"], 0)
     L += vbc("fixed femur", rps[0][1], range(1, 7))
     L += vbc("fixed patella", rps[1][1], range(1, 7))
     L += vbc("fixed tibia", rps[2][1], (1, 2, 4, 6))
-    L += ["**", "** LOADS", "**", "** Name: Load-Tibia   Type: Concentrated force", "*Cload",
-          "Tibia_1.RP-Tibia, 3, %s" % F(ld["tibia_force"])]
+    L += tib_load if tstep == 1 else []
     L += std_out
     # step 2: free patella
-    L += step_head("free pat", sp["free_pat_time"])
+    L += step_head("free pat", sp["free_pat_time"], 1)
     L += vbc("fixed femur", rps[0][1], range(1, 7))
     L += ["** Name: fixed patella Type: Velocity/Angular velocity", "*Boundary, op=NEW"]
     L += vbc("fixed tibia", rps[2][1], (1, 2, 4, 6))
+    L += tib_load if tstep == 2 else []
     L += std_out
     # step 3: squat
-    L += step_head("squat", sp["squat_time"])
+    L += step_head("squat", sp["squat_time"], 2)
     L += vbc("fixed femur", rps[0][1], (1, 2, 3, 5, 6))
     L += vbc("fixed tibia", rps[2][1], (1, 4))
     L += vbc("flex femur", rps[0][1], (4,), kin["flex_amplitude"], (kin["flex_sign"],))
     L += vbc("ie rot tib", rps[2][1], (6,), kin["ie_amplitude"], (ie_sign,))
     L += vbc("transl tib", rps[2][1], (2,), kin["translation_amplitude"],
              (kin["translation_sign"],))
-    L += ["**", "** LOADS", "**",
-          "** Name: Load-MPFL   Type: Connector force", "*Connector Load",
+    def amp(k):
+        return ', amplitude="%s"' % ld[k] if ld.get(k) else ""
+    L += (tib_load if tstep == 3 else ["**", "** LOADS", "**"])
+    L += ["** Name: Load-MPFL   Type: Connector force",
+          "*Connector Load%s" % amp("mpfl_connector_amplitude"),
           "Wire-2-Set-1, 1, %s" % F(ld["mpfl_connector_force"]),
-          "** Name: Load-RF   Type: Connector force", "*Connector Load",
+          "** Name: Load-RF   Type: Connector force",
+          "*Connector Load%s" % amp("quad_connector_amplitude"),
           "Wire-1-Set-1, 1, %s" % F(ld["quad_connector_force"]),
           "**", "** OUTPUT REQUESTS", "**",
           "*Restart, write, number interval=1, time marks=NO", "**",

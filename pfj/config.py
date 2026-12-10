@@ -73,6 +73,10 @@ DEFAULTS = {
         "quad_connector_force": -3.0,   # Load RF (wire 1, femur pin), squat step
         "mpfl_connector_force": -3.0,   # Load MPFL (wire 2), squat step
         "tibia_force": 50.0,            # Load Tibia, femur-CSYS 3 direction, tibia transl step
+        "tibia_force_step": 1,          # step in which the tibia load starts (1 tibia transl,
+                                        #   2 free pat, 3 squat)
+        "quad_connector_amplitude": None,   # amplitude name for Load RF (null = none)
+        "mpfl_connector_amplitude": None,   # amplitude name for Load MPFL
         "connector_stiffness_quad": 0.1,
         "connector_stiffness_mpfl": 0.1,
     },
@@ -87,9 +91,17 @@ DEFAULTS = {
     "steps": {
         "tibia_transl_time": 1.0, "free_pat_time": 0.1, "squat_time": 0.5,
         "mass_scaling_dt": 5e-05,
+        "mass_scaling_dt_steps": None,  # [dt step 1, dt step 2, dt step 3] (null = mass_scaling_dt)
         "field_intervals": 100, "wire_field_intervals": 20, "history_time_interval": 0.005,
     },
     "materials": {"rho_bone": 2.7e-10, "rho_cart": 1.1e-09, "bone_shell_thickness": 1.0},
+    # validation: rigid-body reference point, mass and rotary inertia as in a hand-built job
+    # (null = computed from the mesh: reference point at the centre of mass)
+    #   femur: {rp: [x, y, z], mass: m, inertia: [I11, I22, I33, I12, I13, I23]}
+    "rigid": {"femur": None, "patella": None},
+    # validation: amplitudes of a hand-built job that the template does not have
+    #   <any key>: {name: "...", options: "time=TOTAL TIME", values: [t1, a1, t2, a2, ...]}
+    "amplitudes_extra": None,
     "abaqus": {
         "command": "abq2024",
         "cpus": 18,

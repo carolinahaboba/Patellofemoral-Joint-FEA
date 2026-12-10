@@ -87,3 +87,27 @@ def test_meshes_from_a_hand_built_job_give_the_same_model(tmp_path):
         assert sorted(d1["parts"][part]) == sorted(d2["parts"][part])
         assert all(np.allclose(d1["parts"][part][i], d2["parts"][part][i])
                    for i in d1["parts"][part])
+
+
+def test_run_settings_of_a_hand_built_job(tmp_path):
+    """Validation settings: mass scaling per step, tibia load step, connector amplitude, extra
+    amplitude and rigid-body properties end up in the job."""
+    case = make_case(str(tmp_path / "patient"))
+    v = config.variant_cfg(config.load_case(case), "NoTTO")
+    v["steps"]["mass_scaling_dt_steps"] = [5e-5, 4e-5, 4e-5]
+    v["loads"].update({"tibia_force_step": 3, "quad_connector_force": -6.0,
+                       "quad_connector_amplitude": "RF load ampl 2"})
+    v["amplitudes_extra"] = {"a1": {"name": "RF load ampl 2", "options": "time=TOTAL TIME",
+                                    "values": [0, 0, 1, 1]}}
+    v["rigid"] = {"femur": {"rp": [1, 2, 3], "mass": 2e-4, "inertia": [1, 2, 3, 0.1, 0, 0]},
+                  "patella": None}
+    pipeline.build(v)
+    txt = open(os.path.join(v["out_dir"], v["job"] + ".inp")).read()
+    assert txt.count("dt=4e-05") == 2 and txt.count("dt=5e-05") == 1
+    squat = txt[txt.index("*Step, name=squat"):]
+    assert "*Cload\nTibia_1.RP-Tibia, 3, 50.0" in squat and txt.count("*Cload") == 1
+    assert '*Connector Load, amplitude="RF load ampl 2"\nWire-1-Set-1, 1, -6.0' in squat
+    assert '*Amplitude, name="RF load ampl 2", time=TOTAL TIME' in txt
+    d = parse(os.path.join(v["out_dir"], v["job"] + ".inp"))
+    rp = max(d["parts"]["FEMUR"])
+    assert np.allclose(d["parts"]["FEMUR"][rp], [1, 2, 3])
