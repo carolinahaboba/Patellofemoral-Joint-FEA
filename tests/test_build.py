@@ -69,7 +69,7 @@ def test_meshes_from_a_hand_built_job_give_the_same_model(tmp_path):
     for name in ("femur", "patella"):
         orig = mesh.load_part(v["files"][name + "_mesh"], name)
         hb = mesh.from_job_inp(job, name)
-        assert hb.bone is None and len(hb.cart) == len(orig.cart)
+        assert hb.bone is None and len(hb.cart) == len(orig.cart) and hb.art_from_job
         for fno in mesh.HEX_FACES:
             assert np.array_equal(hb.cart_art[fno], orig.cart_art[fno])
         a = pipeline.mass_properties(orig.mass_moments(m["rho_bone"], m["rho_cart"], 1.0))
@@ -87,6 +87,20 @@ def test_meshes_from_a_hand_built_job_give_the_same_model(tmp_path):
         assert sorted(d1["parts"][part]) == sorted(d2["parts"][part])
         assert all(np.allclose(d1["parts"][part][i], d2["parts"][part][i])
                    for i in d1["parts"][part])
+    # an articular surface picked by hand in that job is used as it is, not rebuilt
+    lines = open(job).read().splitlines()
+    a = next(i for i, l in enumerate(lines) if re.match(r"\*Part, name=Femur", l, re.I))
+    s = next(i for i in range(a, len(lines))
+             if re.match(r"\*Surface, type=ELEMENT, name=CARTILAGEART", lines[i], re.I))
+    e = next(i for i in range(s + 1, len(lines)) if lines[i].startswith("*"))
+    e0 = int(mesh.from_job_inp(job, "femur").cart[0, 0])
+    lines[s:e] = ['*Elset, elset="Hand pick", generate', "%d, %d, 1" % (e0, e0 + 2),
+                  '*Surface, type=ELEMENT, name="CartilageArt"', '"Hand pick", S2', "%d, S5" % e0]
+    edited = os.path.join(str(tmp_path), "edited.inp")
+    open(edited, "w").write("\n".join(lines) + "\n")
+    hb = mesh.from_job_inp(edited, "femur")
+    assert hb.cart_art[2].tolist() == [e0, e0 + 1, e0 + 2] and hb.cart_art[5].tolist() == [e0]
+    assert sum(len(x) for x in hb.cart_art.values()) == 4
 
 
 def test_run_settings_of_a_hand_built_job(tmp_path):

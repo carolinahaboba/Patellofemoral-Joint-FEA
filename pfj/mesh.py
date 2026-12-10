@@ -206,6 +206,8 @@ class Part:
              % (self.name, len(self.node_ids), len(self.bone) if self.bone is not None else 0,
                 len(self.cart), len(self.skin),
                 sum(len(v) for v in self.cart_art.values()), self.n_interface))
+        if getattr(self, "art_from_job", False):
+            s += " (articular faces as in the job's CARTILAGEART)"
         fx = getattr(self, "surface_fixes", {})
         if sum(fx.values()):
             s += ("\n    articular surface repaired for Abaqus: removed %s faces (at %s)"
@@ -300,7 +302,57 @@ def from_job_inp(path, name):
     used = np.isin(ids, np.concatenate([cart[:, 1:].ravel(), skin[:, 1:].ravel()]))
     part = Part(name, ids[used], xyz[used], None, cart, skin)   # without reference points
     part.source = "%s (part %s)" % (path, key[0])
+    # the articular contact surface exactly as that job has it (not rebuilt from the mesh)
+    art = job_element_surface(lines[a + 1:b], "CARTILAGEART")
+    if art is not None:
+        bad = np.setdiff1d(np.concatenate(list(art.values())), cart[:, 0])
+        if len(bad):
+            raise ValueError("%s, part %s: CARTILAGEART uses %d elements that are not "
+                             "cartilage hexes" % (path, key[0], len(bad)))
+        part.cart_art = art
+        part.art_from_job = True
     return part
+
+
+def _options(head):
+    """'*Surface, type=ELEMENT, name=X' -> {'TYPE': 'ELEMENT', 'NAME': 'X'} (upper case)."""
+    out = {}
+    for x in head.split(",")[1:]:
+        k, _, v = x.partition("=")
+        out[k.strip().upper()] = v.strip().strip('"').upper()
+    return out
+
+
+def job_element_surface(lines, name):
+    """{face no: element ids} of the element-based surface `name` in the .inp lines of one
+    part, or None if the part has no such surface. Elsets may use  generate  and repeat."""
+    kw = [i for i, l in enumerate(lines) if l.startswith("*") and not l.startswith("**")]
+    kw.append(len(lines))
+    elsets, rows = {}, None
+    for a, b in zip(kw[:-1], kw[1:]):
+        head, up = lines[a], lines[a].upper()
+        body = [l for l in lines[a + 1:b] if l.strip() and not l.startswith("**")]
+        o = _options(head)
+        if up.startswith("*ELSET"):
+            try:
+                v = [int(x) for l in body for x in l.split(",") if x.strip()]
+            except ValueError:                      # an elset of elsets: not used here
+                continue
+            if "GENERATE" in o:
+                v = [e for s, t, k in zip(v[0::3], v[1::3], v[2::3]) for e in range(s, t + 1, k)]
+            elsets[o["ELSET"]] = elsets.get(o["ELSET"], []) + v
+        elif up.startswith("*SURFACE") and not up.startswith("*SURFACE ") \
+                and o.get("NAME") == name.upper() and o.get("TYPE", "ELEMENT") == "ELEMENT":
+            rows = [[x.strip().strip('"') for x in l.split(",")] for l in body]
+    if rows is None:
+        return None
+    out = {f: [] for f in HEX_FACES}
+    for r in rows:
+        face = r[1].upper() if len(r) > 1 else ""
+        if not re.fullmatch(r"S[1-6]", face):
+            raise ValueError("surface %s: face %r is not S1..S6" % (name, face))
+        out[int(face[1])] += [int(r[0])] if r[0].isdigit() else elsets[r[0].upper()]
+    return {f: np.unique(np.array(v, dtype=int)) for f, v in out.items()}
 
 
 def load_parts(cfg):
