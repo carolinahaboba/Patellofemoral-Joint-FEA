@@ -93,6 +93,18 @@ def build_model(cfg):
                                                 m["bone_shell_thickness"]))
     pat_mass = mass_properties(pat.mass_moments(m["rho_bone"], m["rho_cart"],
                                                 m["bone_shell_thickness"]))
+    for key, name in (("femur", "femur"), ("patella", "patella")):
+        r = (cfg.get("rigid") or {}).get(key)
+        if r:
+            I6 = [float(x) for x in r["inertia"]]
+            I = np.array([[I6[0], I6[3], I6[4]], [I6[3], I6[1], I6[5]], [I6[4], I6[5], I6[2]]])
+            mp = (float(r["mass"]), np.asarray(r["rp"], float), I)
+            if key == "femur":
+                fem_mass = mp
+            else:
+                pat_mass = mp
+            log("  %s: reference point, mass and rotary inertia as given in pfj_case.yaml "
+                "(rigid: %s:)" % (name, key))
     log("  femur   mass %.4g t, COM %s" % (fem_mass[0], np.round(fem_mass[1], 2)))
     log("  patella mass %.4g t, COM %s" % (pat_mass[0], np.round(pat_mass[1], 2)))
 
