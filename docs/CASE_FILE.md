@@ -85,6 +85,7 @@ abaqus:
 | `loads:` → `tibia_force_step: 3` | step in which the tibia load starts (default 1, tibia transl) |
 | `loads:` → `quad_connector_amplitude`, `mpfl_connector_amplitude` | amplitude of the connector loads (default none) |
 | `amplitudes_extra:` | amplitudes of that job that the template does not have (`name`, `options`, `values`) |
+| `friction:` | friction coefficient per interaction property, e.g. `{IntProp-1: 0.0001}` (default: the template's values) |
 
 All of these are written by the cohort tool of PFJ-FEA-GridPostProcessing for model B.
 

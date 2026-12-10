@@ -105,7 +105,7 @@ def test_meshes_from_a_hand_built_job_give_the_same_model(tmp_path):
 
 def test_run_settings_of_a_hand_built_job(tmp_path):
     """Validation settings: mass scaling per step, tibia load step, connector amplitude, extra
-    amplitude and rigid-body properties end up in the job."""
+    amplitude, rigid-body properties and friction end up in the job."""
     case = make_case(str(tmp_path / "patient"))
     v = config.variant_cfg(config.load_case(case), "NoTTO")
     v["steps"]["mass_scaling_dt_steps"] = [5e-5, 4e-5, 4e-5]
@@ -115,8 +115,11 @@ def test_run_settings_of_a_hand_built_job(tmp_path):
                                     "values": [0, 0, 1, 1]}}
     v["rigid"] = {"femur": {"rp": [1, 2, 3], "mass": 2e-4, "inertia": [1, 2, 3, 0.1, 0, 0]},
                   "patella": None}
+    v["friction"] = {"IntProp-1": 0.0001}
     pipeline.build(v)
     txt = open(os.path.join(v["out_dir"], v["job"] + ".inp")).read()
+    assert re.search(r"name=IntProp-1\n1\.,\n\*Friction\n0\.0001,", txt)
+    assert re.search(r"name=IntProp-2\n1\.,\n\*Friction\n0\.,", txt)
     assert txt.count("dt=4e-05") == 2 and txt.count("dt=5e-05") == 1
     squat = txt[txt.index("*Step, name=squat"):]
     assert "*Cload\nTibia_1.RP-Tibia, 3, 50.0" in squat and txt.count("*Cload") == 1
