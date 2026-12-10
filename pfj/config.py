@@ -102,6 +102,9 @@ DEFAULTS = {
     # validation: amplitudes of a hand-built job that the template does not have
     #   <any key>: {name: "...", options: "time=TOTAL TIME", values: [t1, a1, t2, a2, ...]}
     "amplitudes_extra": None,
+    # validation: friction coefficient per interaction property as in a hand-built job
+    #   {IntProp-1: 0.0001, IntProp-2: 0.001}   (null = the template's values)
+    "friction": None,
     "abaqus": {
         "command": "abq2024",
         "cpus": 18,

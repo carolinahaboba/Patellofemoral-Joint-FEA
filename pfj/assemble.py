@@ -6,6 +6,7 @@ wires, sets, rigid bodies, general contact, steps, BCs, loads, outputs) as text,
 same form Abaqus/CAE writes it for a hand-built job.
 """
 import datetime
+import re
 
 import numpy as np
 
@@ -124,6 +125,29 @@ def _template_body(path):
     raise ValueError("template %s has no *End Assembly line" % path)
 
 
+def _set_friction(body, friction):
+    """Template lines with the *Friction value of the named interaction properties replaced
+    (validation: friction as in a hand-built job)."""
+    if not friction:
+        return body
+    want = {str(k).upper(): v for k, v in friction.items()}
+    out, cur, seen = list(body), None, set()
+    for i, l in enumerate(out):
+        u = l.strip().upper()
+        if u.startswith("*SURFACE INTERACTION"):
+            m = re.search(r"NAME\s*=\s*\"?([^\",]+)", l, re.I)
+            cur = m.group(1).strip().upper() if m else None
+        elif u.startswith("*FRICTION") and cur in want and i + 1 < len(out):
+            out[i + 1] = "%s," % F(want[cur])
+            seen.add(cur)
+        elif u.startswith("*") and not u.startswith(("*FRICTION", "*SURFACE BEHAVIOR")):
+            cur = None
+    missing = set(want) - seen
+    if missing:
+        raise ValueError("friction: no *Friction for %s in the template" % ", ".join(missing))
+    return out
+
+
 def write_job(path, cfg, model):
     """model: dict produced by pipeline.build_model()."""
     cid = cfg["id"]
@@ -202,7 +226,7 @@ def write_job(path, cfg, model):
           "%s," % F(ld["connector_stiffness_quad"]),
           "*Connector Behavior, name=ConnProp-2_MPFL", "*Connector Elasticity, component=1",
           "%s," % F(ld["connector_stiffness_mpfl"])]
-    L += _template_body(cfg["files"]["template"])
+    L += _set_friction(_template_body(cfg["files"]["template"]), cfg.get("friction"))
     for amp in (cfg.get("amplitudes_extra") or {}).values():     # validation: as in a job
         opt = (", " + amp["options"]) if amp.get("options") else ""
         L.append('*Amplitude, name="%s"%s' % (amp["name"], opt))
