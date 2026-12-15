@@ -98,7 +98,8 @@ DEFAULTS = {
     # validation: rigid-body reference point, mass and rotary inertia as in a hand-built job
     # (null = computed from the mesh: reference point at the centre of mass)
     #   femur: {rp: [x, y, z], mass: m, inertia: [I11, I22, I33, I12, I13, I23]}
-    "rigid": {"femur": None, "patella": None},
+    #   tibia: {rp: [x, y, z]}   (its mass comes from the tibia shells)
+    "rigid": {"femur": None, "patella": None, "tibia": None},
     # validation: amplitudes of a hand-built job that the template does not have
     #   <any key>: {name: "...", options: "time=TOTAL TIME", values: [t1, a1, t2, a2, ...]}
     "amplitudes_extra": None,

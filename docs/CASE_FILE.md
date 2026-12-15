@@ -80,7 +80,7 @@ abaqus:
 | `soft_tissue:` → `from_inp: "<job .inp>"` | patellar tendon and quadriceps membrane nodes taken from that job |
 | `mesh:` → `from_inp: "<job .inp>"` | femur and patella meshes (cartilage hexes + bone shells) taken from that job instead of the Sculpt meshes, so both models have the same mesh. The articular contact surfaces (`CARTILAGEART`) are taken from that job as well, face by face, when it has them. The bone volume for the mass is the volume inside the bone shells |
 
-| `rigid:` → `femur:` / `patella:` `{rp, mass, inertia}` | reference point, mass and rotary inertia `[I11, I22, I33, I12, I13, I23]` as in that job (default: computed from the mesh, reference point at the centre of mass) |
+| `rigid:` → `femur:` / `patella:` `{rp, mass, inertia}` | reference point, mass and rotary inertia `[I11, I22, I33, I12, I13, I23]` as in that job (default: computed from the mesh, reference point at the centre of mass); `tibia: {rp}` = the tibia rigid-body reference node (default: tibia centroid) |
 | `steps:` → `mass_scaling_dt_steps: [dt1, dt2, dt3]` | mass-scaling time step of each step (default: `mass_scaling_dt` for all) |
 | `loads:` → `tibia_force_step: 3` | step in which the tibia load starts (default 1, tibia transl) |
 | `loads:` → `quad_connector_amplitude`, `mpfl_connector_amplitude` | amplitude of the connector loads (default none) |
