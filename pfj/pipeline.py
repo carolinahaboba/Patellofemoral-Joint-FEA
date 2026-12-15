@@ -151,6 +151,11 @@ def build_model(cfg):
     for w in plane["warnings"]:
         log("  WARNING: " + w)
 
+    rt = (cfg.get("rigid") or {}).get("tibia")
+    if rt and rt.get("rp") is not None:
+        tib_com = np.asarray(rt["rp"], float)
+        log("  tibia: reference point as given in pfj_case.yaml (rigid: tibia:)")
+
     return {
         "side": side, "points": points, "soft": soft, "femur": fem, "patella": pat,
         "femur_mass": fem_mass, "patella_mass": pat_mass,

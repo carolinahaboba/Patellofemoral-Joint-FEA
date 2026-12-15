@@ -114,7 +114,7 @@ def test_run_settings_of_a_hand_built_job(tmp_path):
     v["amplitudes_extra"] = {"a1": {"name": "RF load ampl 2", "options": "time=TOTAL TIME",
                                     "values": [0, 0, 1, 1]}}
     v["rigid"] = {"femur": {"rp": [1, 2, 3], "mass": 2e-4, "inertia": [1, 2, 3, 0.1, 0, 0]},
-                  "patella": None}
+                  "patella": None, "tibia": {"rp": [4, 5, 6]}}
     v["friction"] = {"IntProp-1": 0.0001}
     pipeline.build(v)
     txt = open(os.path.join(v["out_dir"], v["job"] + ".inp")).read()
@@ -128,3 +128,4 @@ def test_run_settings_of_a_hand_built_job(tmp_path):
     d = parse(os.path.join(v["out_dir"], v["job"] + ".inp"))
     rp = max(d["parts"]["FEMUR"])
     assert np.allclose(d["parts"]["FEMUR"][rp], [1, 2, 3])
+    assert np.allclose(d["parts"]["TIBIA"][max(d["parts"]["TIBIA"])], [4, 5, 6])
