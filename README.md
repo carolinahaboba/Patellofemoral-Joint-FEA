@@ -255,41 +255,43 @@ python -m pfj run "<patient folder path>"
 It asks **Number of CPUs for Abaqus [press Enter for 18]** (or give `--cpus 18`).
 Progress: open `pfj_out\NoTTO\Job-<name>.sta` in Notepad.
 
-**Single or double precision.** Abaqus/Explicit runs in single precision by default (about 7
-significant digits): faster, with smaller result files. In double precision (about 16 digits),
-the rounding errors of the many small time increments do not add up, but the run takes
-about 20–50 % longer. Decide which one to use for a study and use it for every patient.
+**Single or double precision.** PFJ-FEA runs Abaqus/Explicit in **double precision** (about
+16 significant digits) by default: the rounding errors of the many small time increments do
+not add up, and a knee that is close to an instability does not fail on rounding alone (in
+the validation cohort, one knee failed in single precision and ran in double). It takes about
+20–50 % longer than single precision (about 7 digits, the Abaqus default) and the result
+files are larger. Use the same precision for every patient of a study.
 
-The choice is made per patient in its `pfj_case.yaml` (in the patient folder, open it with
-Notepad):
+The choice can be changed per patient in its `pfj_case.yaml` (in the patient folder, open it
+with Notepad):
 
-* **Double precision for this patient:** add these two lines at the end of the file, with no
+* **Single precision for this patient:** add these two lines at the end of the file, with no
   spaces before `abaqus:` and 2 spaces before `double_precision`:
   ```
   abaqus:
-    double_precision: true
+    double_precision: false
   ```
   If the file already has an `abaqus:` line (e.g. with `cpus:`), do not add a second one;
-  only add `  double_precision: true` under it:
+  only add `  double_precision: false` under it:
   ```
   abaqus:
     cpus: 18
-    double_precision: true
+    double_precision: false
   ```
   Save, then `build` and `run` as usual.
-* **Back to single precision:** delete the `double_precision: true` line (and `abaqus:` if
+* **Back to double precision:** delete the `double_precision: false` line (and `abaqus:` if
   nothing else is under it).
-* **Both, to compare them on the same patient:** keep the normal (single) model and add a
-  variant that runs in double precision:
+* **Both, to compare them on the same patient:** keep the normal (double) model and add a
+  variant that runs in single precision:
   ```
   variant_defs:
-    Double:
+    Single:
       abaqus:
-        double_precision: true
+        double_precision: false
   ```
-  Then `python -m pfj all "<patient folder path>" --variants Double`. The double-precision
-  model goes to `pfj_out\Double\`, next to `pfj_out\NoTTO\`. If the file already has a
-  `variant_defs:` line (e.g. from another variant), add only the `Double:` block under it,
+  Then `python -m pfj all "<patient folder path>" --variants Single`. The single-precision
+  model goes to `pfj_out\Single\`, next to `pfj_out\NoTTO\`. If the file already has a
+  `variant_defs:` line (e.g. from another variant), add only the `Single:` block under it,
   indented by 2 spaces.
 
 The Command Prompt shows `double=both` in the Abaqus command line when double precision is

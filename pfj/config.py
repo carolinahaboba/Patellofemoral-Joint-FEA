@@ -111,15 +111,16 @@ DEFAULTS = {
         "cpus": 18,
         # ---------------------------------------------------------------------------------
         # PRECISION OF THE ABAQUS/EXPLICIT RUN  (see README.md, section 3.5)
-        #   False = single precision (Abaqus/Explicit default): faster, smaller .odb
-        #   True  = double precision (abq2024 ... double=both): rounding errors do not add up
-        #           over the many time increments; about 20-50 % slower, larger .odb
-        # Change it per patient in its pfj_case.yaml (preferred, see README.md):
+        #   True  = double precision (abq2024 ... double=both), the PFJ-FEA default: rounding
+        #           errors do not add up over the many time increments, and a knee close to
+        #           an instability does not fail on rounding alone; about 20-50 % slower
+        #   False = single precision (the Abaqus/Explicit default): faster, smaller .odb
+        # Change it per patient in its pfj_case.yaml (see README.md):
         #   abaqus:
-        #     double_precision: true
+        #     double_precision: false
         # The line below is only the default for patients that do not set it.
         # ---------------------------------------------------------------------------------
-        "double_precision": False,
+        "double_precision": True,
     },
     # model variants: which ones to build/run/analyse, and what each one changes
     "variants": ["NoTTO"],

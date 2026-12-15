@@ -59,7 +59,7 @@ abaqus:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `abaqus:` → `double_precision: true` | `false` | double precision Abaqus/Explicit run (see README, section 3.5) |
+| `abaqus:` → `double_precision: false` | `true` | `false` = single precision Abaqus/Explicit run (default: double, see README, section 3.5) |
 | `abaqus:` → `cpus: 8` | `18` | default number of CPUs (the CPU question at `run` still overrides it) |
 | `abaqus:` → `command: abq2023` | `abq2024` | Abaqus command on this computer |
 
@@ -93,13 +93,13 @@ All of these are written by the cohort tool of PFJ-FEA-GridPostProcessing for mo
 
 A variant is a second model of the same patient with some settings changed. Its results go
 to `pfj_out\<variant name>\`. Built-in variants: `NoTTO` (the normal model), `TTO`,
-`AutoPoints`. Define your own under `variant_defs:`, for example a double-precision copy:
+`AutoPoints`. Define your own under `variant_defs:`, for example a single-precision copy:
 ```
 variant_defs:
-  Double:
+  Single:
     abaqus:
-      double_precision: true
+      double_precision: false
 ```
-then `python -m pfj all "<patient folder path>" --variants Double`.
+then `python -m pfj all "<patient folder path>" --variants Single`.
 
 All defaults are in `pfj/config.py`.
