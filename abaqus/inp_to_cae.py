@@ -1,12 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Optional: turn the generated Job-####.inp into a .cae to inspect (and run) it in Abaqus/CAE.
+"""Job-XXXX.inp -> model-XXXX.cae (+ job). called by `python -m pfj cae`.
 
     abaqus cae noGUI=inp_to_cae.py -- Job-XXXX.inp model-XXXX.cae [cpus] [single|double]
-(`python -m pfj cae "<patient folder path>"` runs this for you.)
-
-The .cae holds the model imported from the .inp (named Model-XXXX) and a job with the same
-name as the .inp (Job-XXXX), with the same number of CPUs and precision as `pfj run`.
-Everything that happens is also written to inp_to_cae.log next to the .cae.
 """
 import os
 import sys
@@ -20,8 +15,7 @@ def log(msg):
     LOG.append(str(msg))
 
 
-# Abaqus does not always pass the "--" separator on, so recognise the arguments by what they
-# are instead of by their position: the .inp, the .cae, a CPU count and single/double.
+# abaqus sometimes drops "--", so match args by type, not position
 argv = [a for a in sys.argv[1:] if a != "--"]
 inp = [a for a in argv if a.lower().endswith(".inp")]
 cae = [a for a in argv if a.lower().endswith(".cae")]

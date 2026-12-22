@@ -1,8 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-pfj_common.py  --  shared helpers for the PFJ extraction scripts. DO NOT EDIT.
-Works with Abaqus Python 2.7 and 3.x (abq2024).
-"""
+"""shared helpers for the post scripts. keep py2.7 compatible."""
 from __future__ import print_function, division
 import os
 import sys
@@ -15,9 +12,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 
-# --------------------------------------------------------------------------
-# name matching (case / '-' / '_' / spaces ignored)
-# --------------------------------------------------------------------------
+# name matching ignores case, '-', '_', spaces
 def norm_name(s):
     return str(s).upper().replace("-", "").replace("_", "").replace(" ", "")
 
@@ -48,8 +43,7 @@ def find_instance(odb, want):
 
 
 def find_surface(odb, inst, want):
-    """Surface on the instance; falls back to an assembly-level surface whose
-    name contains both the instance and the surface name."""
+    # fallback: assembly surface whose name has both instance and surface names
     k = _pick(inst.surfaces.keys(), want, "surface")
     if k is not None:
         print("    using surface %r on instance %r" % (k, inst.name))
@@ -82,11 +76,7 @@ def find_node_set(odb, inst_name, set_name):
     raise KeyError("Node set %r not found. Available: %s" % (set_name, sorted(avail)))
 
 
-# --------------------------------------------------------------------------
-# surface facets
-# --------------------------------------------------------------------------
-# corner nodes of each solid face (1-based local node numbers, Abaqus convention);
-# second-order elements share the corner numbering of their first-order parents
+# corner nodes per face, 1-based abaqus numbering (2nd order uses the same corners)
 FACE_NODES = {
     "tet":   {1: [1, 2, 3], 2: [1, 4, 2], 3: [2, 4, 3], 4: [3, 4, 1]},
     "hex":   {1: [1, 2, 3, 4], 2: [5, 8, 7, 6], 3: [1, 5, 6, 2],
@@ -121,7 +111,6 @@ def base_type(etype):
 
 
 def _flat(seq):
-    """Flatten Abaqus surface element/face sequences (flat or nested per instance)."""
     out = []
     for e in seq:
         if isinstance(e, str) or hasattr(e, "connectivity"):
@@ -137,7 +126,7 @@ def _flat(seq):
 
 
 def poly_area_centroid(pts):
-    """Area and area-weighted centroid of a planar-ish polygon (fan triangulation)."""
+    # fan triangulation
     p0 = pts[0]
     A = 0.0
     c = np.zeros(3)
@@ -151,8 +140,7 @@ def poly_area_centroid(pts):
 
 
 def get_facets(surf, ncoord):
-    """Return list of facets: {'nodes': [labels], 'area': mm2, 'cen': ref centroid}.
-    ncoord: {node label: np.array(xyz)} for the instance."""
+    """-> [{'nodes', 'area', 'cen'}] in the reference config"""
     E = _flat(surf.elements)
     F = _flat(surf.faces)
     if len(F) == 0:                              # some ODBs give no face list for shells
@@ -185,9 +173,6 @@ def node_coords(inst):
     return dict((n.label, np.array(n.coordinates, dtype=float)) for n in inst.nodes)
 
 
-# --------------------------------------------------------------------------
-# frames and fields
-# --------------------------------------------------------------------------
 def frame_list(odb, steps=None):
     if steps is None:
         names = list(odb.steps.keys())
@@ -211,7 +196,7 @@ def frame_list(odb, steps=None):
 def detect_cpress_key(frames, prefer=None):
     if prefer:
         return prefer
-    # look at a frame late in the analysis, where contact surely exists
+    # late frames first, contact surely exists there
     for _, fr in reversed(frames):
         keys = [k for k in fr.fieldOutputs.keys() if k.upper().startswith("CPRESS")]
         if keys:
@@ -226,7 +211,6 @@ def detect_cpress_key(frames, prefer=None):
 
 
 def vdata(v):
-    """Field value data for single- OR double-precision ODBs."""
     prec = str(getattr(v, "precision", "")).upper()
     if "DOUBLE" in prec:
         d = v.dataDouble
@@ -239,7 +223,7 @@ def vdata(v):
 
 
 def nodal_scalar(frame, key, inst):
-    """{node label: value} for one instance (max if a node appears more than once)."""
+    # max if a node shows up twice
     if key not in frame.fieldOutputs.keys():
         return {}
     fo = frame.fieldOutputs[key].getSubset(region=inst)
@@ -259,16 +243,14 @@ def nodal_vector(frame, key, inst):
     return dict((v.nodeLabel, np.array(vdata(v), dtype=float)) for v in fo.values)
 
 
-# --------------------------------------------------------------------------
 # flexion angle
-# --------------------------------------------------------------------------
 def _unit(v):
     v = np.asarray(v, dtype=float)
     return v / np.linalg.norm(v)
 
 
 def _kabsch_angle(X, Y, axis):
-    """Signed rotation (deg) about global `axis` of the best rigid fit X -> Y."""
+    """signed rotation (deg) about `axis` of the best rigid fit X -> Y"""
     Xc = X - X.mean(0)
     Yc = Y - Y.mean(0)
     H = np.dot(Xc.T, Yc)

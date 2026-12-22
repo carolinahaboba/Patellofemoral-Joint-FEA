@@ -1,19 +1,6 @@
 # -*- coding: utf-8 -*-
-"""
-dump_pf_femur.py  --  STEP 2, femur cartilage, raw per-facet contact
-
-    abq2024 python dump_pf_femur.py      (settings in pfj_config.py)
-
-Idea: the patella cartilage touches only the femur, so a femur facet is
-patellofemoral in a frame when it carries CPRESS AND its deformed position lies
-next to the patella's contact patch in that frame. Tibial/meniscal and tendon
-contact are far from the patella and fall out. Nothing is thresholded here: every
-contacting femur facet is written with its distance to the patella patch, and the
-cutoff is chosen afterwards from the (bimodal) distance histogram.
-
-Outputs (in OUT_DIR)
-  femur_contact_raw.csv   patient,flex_angle,frame,facet,pressure,area,dist_patella_mm
-  femur_geom_xyz.csv      patient,facet,cx,cy,cz,area   (reference centroids, ALL femur facets)
+"""step 2: femur facets in contact + distance to the patella patch (cutoff picked later
+from the histogram).  abq2024 python dump_pf_femur.py
 """
 from __future__ import print_function, division
 import numpy as np

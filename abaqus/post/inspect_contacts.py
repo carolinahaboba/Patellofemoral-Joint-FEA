@@ -1,16 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-inspect_contacts.py  --  STEP 0, run once per model (read-only, changes nothing)
+"""step 0, read-only: dump instance/surface/set names, steps, CPRESS, UR for pfj_config.py
 
-    abq2024 python inspect_contacts.py            # uses ODB_PATH from pfj_config.py
-    abq2024 python inspect_contacts.py Job-3.odb  # or give the ODB explicitly
-
-Prints everything needed to fill pfj_config.py:
-  1. instances, their surfaces and node sets (find the cartilage surfaces + RP set)
-  2. element types on each surface (shell vs solid)
-  3. steps and frame counts
-  4. contact field outputs and which instances carry CPRESS > 0
-  5. node sets that carry UR (candidate flexion RP) and their rotation range
+    abq2024 python inspect_contacts.py [Job-3.odb]
 """
 from __future__ import print_function
 import sys
