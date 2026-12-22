@@ -377,7 +377,7 @@ its default and an example: [docs/CASE_FILE.md](docs/CASE_FILE.md).
 
 ## Related repositories
 
-* [PFJ-FEA-GridPostProcessing](https://github.com/carolinahaboba/PFJ-FEA-GridPostProcessing): turns the CSV files of `post` into 3 × 3 patella and
+* PFJ-FEA-GridPostProcessing (private, internal lab use): turns the CSV files of `post` into 3 × 3 patella and
   trochlea contact grids, tables for statistics, GIFs, 15° window figures and comparisons
   between models of the same knee (e.g. NoTTO vs TTO, automatic vs hand-built).
 * [TKA-wear-simulation-FEA](https://github.com/carolinahaboba/TKA-wear-simulation-FEA):

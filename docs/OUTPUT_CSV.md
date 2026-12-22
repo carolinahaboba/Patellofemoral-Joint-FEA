@@ -21,4 +21,4 @@ in contact if its pressure is > 0.
 
 These files are generic: any contact metric can be computed from them. The grid analyses
 (patella and trochlea grids, 15° bands, figures, model comparisons) are in the companion
-repository [PFJ-FEA-GridPostProcessing](https://github.com/carolinahaboba/PFJ-FEA-GridPostProcessing).
+repository PFJ-FEA-GridPostProcessing (private, internal lab use).
