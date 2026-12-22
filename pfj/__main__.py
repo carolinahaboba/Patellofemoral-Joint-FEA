@@ -1,27 +1,17 @@
-"""Command line:  python -m pfj <command> "<patient folder path>" [more patient folders] [options]
+"""python -m pfj <command> "<patient folder>" [more folders] [options]
 
-Main workflow
-  pick     (optional) pick / edit the landmark points on the segmentations (3D window)
-  sculpt   write the Sculpt inputs from the STLs and run Sculpt + epu (hexahedral meshes)
-  build    run-ready Abaqus job(s) (+ qc_model.png, build_report.txt)
-  run      run the Abaqus job(s)
-  post     extract the contact results from the .odb into CSV files (pfj_out/<variant>/OUT)
-  all      build + run + post
+  pick       (optional) edit landmark rows in a 3D window
+  sculpt     Sculpt inputs from the STLs + run Sculpt/epu
+  build      Abaqus job(s) + qc_model.png + build_report.txt
+  run        run the job(s)
+  post       contact results -> CSV (pfj_out/<variant>/OUT)
+  all        build + run + post
 
-Other
-  softtissue   only the soft tissue (patellar tendon + VI), as the old MATLAB output files
-  cae          Job-####.inp -> model-####.cae, to look at the model in Abaqus/CAE
-  fixsurface, fix-condyles, fix-pfcartilage, fix-penetration
-               troubleshooting, see docs/TROUBLESHOOTING.md
+  softtissue, cae, fixsurface, fix-condyles, fix-pfcartilage, fix-penetration
+             (see docs/TROUBLESHOOTING.md)
 
-Options
-  --side L|R            knee side (asked at the start if not given and not in pfj_case.yaml)
-  --variants NoTTO,TTO  model variants (default: the patient's pfj_case.yaml, normally NoTTO)
-  --cpus 18             Abaqus CPUs (otherwise asked when run / all starts; Enter = 18)
-  --odb <file.odb>      post: extract any other .odb (e.g. a model built by hand)
-
-Grids, tables, GIFs, 15-degree figures and model comparisons are in the separate repository
-PFJ-FEA-GridPostProcessing, which reads the CSV files written by `post`.
+  python -m pfj build "C:/cases/123456" --side L
+  python -m pfj all "C:/cases/123456" --variants NoTTO,TTO --cpus 18
 """
 import argparse
 import json
@@ -37,7 +27,6 @@ ABQ_DIR = os.path.join(os.path.dirname(HERE), "abaqus")
 POST_SCRIPTS = ["extract_grid_pressure.py", "dump_pf_femur.py", "dump_pf_patella.py"]
 
 
-# --------------------------------------------------------------------------- helpers
 def _abaqus(cfg, args, cwd):
     cmd = [cfg["abaqus"]["command"]] + args
     print(">>", " ".join(cmd), "   (in %s)" % cwd, flush=True)
@@ -51,7 +40,6 @@ def _abaqus(cfg, args, cwd):
 
 
 def ask_side(case, cli_side):
-    """Knee side first, before anything else runs."""
     cfg = config.load_case(case)
     if cli_side:
         side = cli_side.upper()
@@ -92,7 +80,6 @@ def each_variant(case, a):
         yield config.variant_cfg(cfg, name)
 
 
-# --------------------------------------------------------------------------- commands
 def cmd_build(case, a):
     for v in each_variant(case, a):
         pipeline.build(v)
@@ -110,7 +97,6 @@ def cmd_softtissue(case, a):
 
 
 def ask_cpus(a):
-    """Number of CPUs for Abaqus, asked once at the start of run / all."""
     if a.cpus:
         return a.cpus
     default = int(config.DEFAULTS["abaqus"]["cpus"])
@@ -128,15 +114,12 @@ def cmd_run(case, a):
         cpus = a.cpus or int(v["abaqus"]["cpus"])
         args = ["job=%s" % v["job"], "cpus=%d" % cpus, "interactive",
                 "ask_delete=OFF"]
-        # single or double precision: set in pfj/config.py ("double_precision") or in the
-        # patient's pfj_case.yaml - see README.md, section 3.5
         if v["abaqus"].get("double_precision"):
             args.append("double=both")
         _abaqus(v, args, v["out_dir"])
 
 
 def _extract(cfg, work_dir):
-    """Copy the extraction scripts into work_dir (which has pfj_config.py) and run them."""
     for s in ["pfj_common.py", "inspect_contacts.py"] + POST_SCRIPTS:
         shutil.copy(os.path.join(ABQ_DIR, "post", s), os.path.join(work_dir, s))
     for s in POST_SCRIPTS:
@@ -149,7 +132,6 @@ def _has_csvs(folder):
 
 
 def cmd_post(case, a):
-    """Contact results -> CSV files. Default: every variant's job; --odb: any .odb."""
     if a.odb:
         cfg = config.load_case(case)
         v = config.variant_cfg(cfg, variants_of(cfg, a.variants)[0])
@@ -221,9 +203,7 @@ SCULPT_DIATOM = """  diatoms
 
 
 def write_sculpt_inputs(cfg, stem, overwrite=False):
-    """femur_####.i + .diatom + ASCII copies of the bone/cartilage STLs (Sculpt cannot read
-    binary STL; Cubit used to write these copies as <name>_Volume_1/2.stl). No Cubit needed.
-    An .i file made by Cubit is kept unless overwrite=True."""
+    """.i + .diatom + ASCII STL copies (sculpt can't read binary STL). keeps a Cubit .i"""
     from .io import write_ascii_stl
     name = "%s_%s" % (stem, cfg["id"])
     d = cfg["case_dir"]
@@ -258,7 +238,6 @@ def _n_contact_rows(folder):
 
 
 def _inspect(cfg, work_dir):
-    """inspect_contacts.py (read-only): instances, surfaces, which ones carry CPRESS > 0."""
     shutil.copy(os.path.join(ABQ_DIR, "post", "inspect_contacts.py"), work_dir)
     out = os.path.join(work_dir, "inspect_contacts.txt")
     print("Running inspect_contacts.py on that model (read-only) ...", flush=True)
@@ -289,13 +268,7 @@ def _pick_odb(path):
 
 
 def cmd_fixsurface(case, a):
-    """Troubleshooting for the Abaqus error
-      ***ERROR: Surface ASSEMBLY_FEMUR_1_CARTILAGEART specified under *CONTACT CLEARANCE
-      ASSIGNMENT or *CONTACT INITIALIZATION ASSIGNMENT ... contains complex intersections
-      and/or discontinuous normals.
-    Rebuilds the job with the cartilage articular surfaces cleaned (non-manifold edges and
-    vertices and sharp folds at the cartilage rim are left out of CARTILAGEART) and saves
-    the setting in pfj_case.yaml so later builds keep it. See docs/TROUBLESHOOTING.md."""
+    """for 'CARTILAGEART ... contains complex intersections and/or discontinuous normals'"""
     path = config.set_case_value(case, "mesh", "repair_articular", "true")
     print("Articular surface repair switched on for this patient (saved in %s)" % path)
     for v in each_variant(case, a):
@@ -310,14 +283,12 @@ def _ts_cfg(case, a):
 
 
 def cmd_fix_condyles(case, a):
-    """Problem 1: distorted femoral cartilage elements at the condyles (tibial plane)."""
     from . import troubleshoot
     troubleshoot.fix_condyles(_ts_cfg(case, a), depth=a.depth, iterations=a.iterations,
                               check_only=a.check_only)
 
 
 def cmd_fix_pfcartilage(case, a):
-    """Problem 2: distorted elements between patellar and femoral cartilage."""
     from . import troubleshoot
     troubleshoot.fix_pfcartilage(_ts_cfg(case, a), iterations=a.iterations,
                                  femur_region="none" if a.patella_only else "trochlea",
@@ -325,7 +296,6 @@ def cmd_fix_pfcartilage(case, a):
 
 
 def cmd_fix_penetration(case, a):
-    """Problem 3: patellar cartilage inside the femoral cartilage at the start."""
     from . import troubleshoot
     t = troubleshoot.fix_penetration(_ts_cfg(case, a), clearance=a.clearance,
                                      check_only=a.check_only)
@@ -339,7 +309,6 @@ def cmd_fix_penetration(case, a):
 
 
 def ask_start(saved, mri, cli):
-    """Where the landmark rows start from: automatic proposal, MRI points or last save."""
     opts = [("auto", "automatic proposal on the segmentations")]
     if mri:
         opts.append(("mri", "MRI points (3D Slicer folders RF, INFPAT, SUPPAT, TIBTUB)"))
@@ -366,8 +335,6 @@ def ask_start(saved, mri, cli):
 
 
 def cmd_pick(case, a):
-    """Pick / check / edit the landmark rows on the segmentations (3D window), starting from
-    the automatic proposal, the MRI (Slicer) points or the points saved last time."""
     from . import picker
     try:
         import pyvista  # noqa: F401
@@ -415,7 +382,6 @@ def cmd_sculpt(case, a):
 
 
 def cmd_cae(case, a):
-    """Job-####.inp -> model-####.cae (model + a ready job, same CPUs and precision as run)."""
     for v in each_variant(case, a):
         cpus = a.cpus or int(v["abaqus"]["cpus"])
         prec = "double" if v["abaqus"].get("double_precision") else "single"
@@ -439,8 +405,7 @@ NEEDS_SIDE = {"build", "softtissue", "all", "fixsurface", "fix-penetration"}
 
 
 def _fix_variants(a, pos_name):
-    """--variants takes one or more words: "NoTTO,HandMatch", "NoTTO, HandMatch" and
-    "NoTTO HandMatch" all work. Words that look like paths go back to the positional list."""
+    # "A,B", "A, B", "A B" all ok; path-looking words go back to the cases
     if not a.variants:
         return
     names, paths = [], []
@@ -485,11 +450,11 @@ def main(argv=None):
         ap.error("give the patient folder path (in quotes)")
     if a.side and len(a.cases) > 1:
         raise SystemExit("--side applies to one patient folder at a time")
-    # the knee side is settled first, for every case, before any long step starts
+    # ask side for every case before anything long starts
     if a.command in NEEDS_SIDE:
         for case in a.cases:
             ask_side(case, a.side)
-    if a.command in ("run", "all"):                 # asked once, before anything runs
+    if a.command in ("run", "all"):
         a.cpus = ask_cpus(a)
         print("Abaqus will use %d CPUs" % a.cpus)
     for case in a.cases:
