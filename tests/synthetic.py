@@ -1,16 +1,11 @@
-"""A small synthetic knee (boxes, no patient data) for the tests.
-
-Scan coordinates as the pipeline expects them (LPS, mm): x = patient left, y = posterior
-(anterior = -y), z = up. Hexahedral meshes are written as Cubit-style .inp files, the other
-geometry as STL, the landmark rows as Slicer .fcsv files.
-"""
+"""Box knee for the tests. LPS mm: +x patient left, -y anterior, +z up."""
 import os
 
 import numpy as np
 
 
 def _grid_mesh(xs, ys, zs, material):
-    """Structured hex mesh; material(xc, yc, zc) -> 'bone' / 'cart' / None for each cell."""
+    # material(xc, yc, zc) -> 'bone' / 'cart' / None
     nid = {}
     nodes = []
     for k, z in enumerate(zs):
@@ -48,7 +43,6 @@ def _write_inp(path, nodes, blocks):
 
 
 def _box_stl(path, lo, hi, n=6):
-    """Closed box surface, each face split into n x n squares (ASCII STL)."""
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     tris = []
     for axis in range(3):
@@ -83,7 +77,6 @@ def _fcsv_rows(folder, pts):
 
 
 def make_case(folder, name="TEST01"):
-    """Write a complete synthetic patient folder; returns its path."""
     os.makedirs(folder, exist_ok=True)
     step = lambda a, b, d: list(np.arange(a, b + 1e-9, d))
     # femur: bone box with a 3 mm cartilage layer under it and in front of its lower part

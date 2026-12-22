@@ -1,4 +1,3 @@
-"""End to end: build a complete Abaqus job from a synthetic knee and check what is in it."""
 import os
 import re
 import subprocess
@@ -57,9 +56,7 @@ def test_command_line_help():
 
 
 def test_meshes_from_a_hand_built_job_give_the_same_model(tmp_path):
-    """mesh: from_inp (validation): the femur and patella of an existing job (cartilage hexes +
-    bone shells only, no bone hexes) give the same surfaces, nodes and masses as the original
-    meshes."""
+    # mesh: from_inp should give back the same surfaces, nodes and masses
     from pfj import mesh
     case = make_case(str(tmp_path / "patient"))
     v = config.variant_cfg(config.load_case(case), "NoTTO")
@@ -104,8 +101,6 @@ def test_meshes_from_a_hand_built_job_give_the_same_model(tmp_path):
 
 
 def test_run_settings_of_a_hand_built_job(tmp_path):
-    """Validation settings: mass scaling per step, tibia load step, connector amplitude, extra
-    amplitude, rigid-body properties and friction end up in the job."""
     case = make_case(str(tmp_path / "patient"))
     v = config.variant_cfg(config.load_case(case), "NoTTO")
     v["steps"]["mass_scaling_dt_steps"] = [5e-5, 4e-5, 4e-5]
