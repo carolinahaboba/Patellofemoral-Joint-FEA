@@ -1,19 +1,6 @@
 # -*- coding: utf-8 -*-
-"""
-dump_pf_patella.py  --  STEP 4 (optional), patella cartilage, raw per-facet contact
-
-    abq2024 python dump_pf_patella.py      (settings in pfj_config.py, same as the other steps)
-
-Writes, for every frame, every patella cartilage facet that carries CPRESS.
-Facet numbering is the same as in grid_geometry.csv (same surface, same order),
-so each facet already has its pd_norm / ml_norm position from STEP 1.
-Used to compute a robust peak (area-weighted 95th/98th percentile) and the
-centroid of the high-pressure region, instead of the single max node.
-
-Output (in OUT_DIR)
-  patella_contact_raw.csv   patient,flex_angle,frame,facet,pressure,pmax_node,area
-      pressure  = mean nodal CPRESS of the facet's corner nodes (same as STEP 1)
-      pmax_node = max nodal CPRESS of the facet's corner nodes
+"""step 4 (optional): raw patella facet contact per frame, for p95/p98 peaks.
+facet ids = grid_geometry.csv.  abq2024 python dump_pf_patella.py
 """
 from __future__ import print_function, division
 import numpy as np
