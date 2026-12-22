@@ -1,13 +1,4 @@
-"""Python port of ST.m: patellar tendon + quadriceps (VI) membranes and the tibial plane points.
-
-geometry: stm (default) follows ST.m; geometry: points builds the tendon and VI exactly
-between the picked point rows (build_from_rows).
-
-Only the structures used in the model are built (patellar tendon and VI). RF/VM/VL are not
-built. Every number and step follows ST.m so models stay comparable with the MATLAB ones;
-the few places where ST.m does something odd are kept by default and listed in
-docs/MATLAB_PORT_NOTES.md (each can be switched in the case file).
-"""
+"""Port of ST.m (tendon + VI + plane points). ST.m quirks kept, see MATLAB_PORT_NOTES."""
 import numpy as np
 
 from .geometry import ConvexBody, mround, mround_int, pca_matlab, unit
@@ -16,9 +7,7 @@ STEP = 1e-4          # ST.m marching increment (fraction of the half-length vect
 
 
 def _march_into_hull(body, start, d, n2, max_shifts=2000):
-    """ST.m patella loop: first point start + k*STEP*d (k>=0) inside the convex hull.
-    If nothing is found within inc <= 5 the start point is shifted 0.1 mm along the
-    tendon-plane normal and the search restarts (as in ST.m)."""
+    """ST.m patella loop. no hit within inc<=5 -> shift start 0.1 mm along n2 and retry."""
     a = start.copy()
     for _ in range(max_shifts):
         t = body.ray_entry(a, d)
@@ -53,9 +42,7 @@ def patellar_tendon(inf_pat, tib_tub, pat_pts, p):
     pts2d = pts - ((pts - pmean) @ n2)[:, None] * n2
     pc1 = pts @ coeff[:, 0]
     d = (pc1.max() - pc1.mean()) * coeff[:, 0]          # xyz1Limit(2,:)
-    # ST.m's sign rule (largest PCA component positive) can make d point from the patella
-    # towards the tibia when the tendon is more antero-posterior than vertical; the march
-    # then never reaches the patella (ST.m fails too). Point d towards the patella.
+    # pca sign rule can flip d to point at the tibia (ST.m fails there too)
     if d @ (inf_pat.mean(0) - tib_tub.mean(0)) < 0:
         d = -d
     R = coeff.T
@@ -141,8 +128,7 @@ def quad_vi(sup_pat, vi_pts, pat_pts, p):
 
 
 def plane_points(fem_cart_pts):
-    """ST.m: lowest point of the medial-x half + two lowest of the other half of the femoral
-    cartilage (STL vertices)."""
+    """ST.m: lowest point of one x-half + two lowest of the other."""
     s = fem_cart_pts[np.argsort(fem_cart_pts[:, 0], kind="stable")]
     mid = mround_int(len(s) / 2)
     x1, x2 = s[:mid], s[mid:]
@@ -161,8 +147,7 @@ def insall_salvati(pat_pts, tib_pts):
 
 
 def row_ends(pts):
-    """A row of picked points -> its two ends on the best-fit straight line (ordered along
-    the scan x axis, so tendon/VI strands of both rows are paired in the same order)."""
+    """ends of the best-fit line through a row, ordered along +x so rows pair up."""
     pts = np.asarray(pts, float)
     c = pts.mean(0)
     d = np.linalg.svd(pts - c)[2][0]
@@ -173,17 +158,12 @@ def row_ends(pts):
 
 
 def row(pts, n):
-    """n points evenly spaced on the straight row through the picked points."""
     a, b = row_ends(pts)
     return np.linspace(a, b, n)
 
 
 def build_from_rows(points, pat_pts, tib_pts, fem_cart_pts, p):
-    """geometry: points - the structures start and end exactly on the picked rows:
-      patellar tendon  strand i from the INFPAT row to the TIBTUB row
-      VI               strand i from the SUPPAT row to the RF row (RF = proximal end of the VI)
-    Each row is the straight line through its points (width = the row length, no scaling,
-    no extra shifts)."""
+    """geometry: points. tendon INFPAT -> TIBTUB, VI SUPPAT -> RF, no scaling/shifts."""
     nT = p["num_tendons"]
     nN = mround_int(p["num_nodes_old"] * p["raise_muscle_new"] / p["raise_muscle"])
     tib = points["TIBTUB"].copy()
@@ -235,13 +215,12 @@ def build(points, pat_pts, tib_pts, fem_cart_pts, p):
     }
 
 
-# --------------------------------------------------------------------------- legacy writers
 def _num(x):
     return repr(round(float(x), 6))
 
 
 def write_legacy_inp(st, path_soft, path_plane):
-    """Same layout as the MATLAB soft_tissue_####.inp / plane_####.inp (Tendon + VI only)."""
+    """same layout as MATLAB soft_tissue_####.inp / plane_####.inp"""
     nT, nN, _ = st["tendon"].shape
     L = ["*Heading", "*Part, name=Tendon", "*node,nset=ntendonSet1"]
     for y in range(nT):

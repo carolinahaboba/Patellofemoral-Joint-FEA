@@ -1,20 +1,7 @@
-"""Bone + cartilage hex meshes (Sculpt output) -> clean parts for Abaqus.
+"""Sculpt/Cubit hex meshes -> bone + cartilage parts (replaces the Cubit block/sideset step).
 
-Replaces the manual Cubit block/sideset step of the SOP. Works from either
-  * the raw Cubit Abaqus export (any block order/names), or
-  * the Sculpt/epu Exodus file (.e), read with scipy (netCDF4 only for HDF5-type files).
-
-Which block is bone and which is cartilage is decided automatically (bone = larger
-volume), and all surfaces are rebuilt from the mesh topology:
-  bone_surf     S4R skin of the whole bone block (incl. the bone-cartilage interface;
-                these shells carry the rigid body and hold the cartilage back)
-  CartilageArt  cartilage boundary faces NOT touching bone (articular side)
-  cart_back     cartilage faces shared with bone
-  Bone_Surf_fem bone boundary faces NOT touching cartilage
-
-or from the femur / patella part of a hand-built Abaqus/CAE job (validation: the same mesh as
-the hand-built model). Those parts have no bone hexes (deleted in CAE), only the cartilage
-hexes and the bone shells; the bone volume for the mass is then the volume inside the shells.
+bone = larger-volume block. bone_surf = S4R skin of the whole bone (incl. interface),
+CartilageArt = cartilage boundary not on bone.
 """
 import os
 import re
@@ -30,26 +17,22 @@ HEX_FACES = {1: (0, 1, 2, 3), 2: (4, 7, 6, 5), 3: (0, 4, 5, 1),
 
 
 class Part:
-    """A bone + cartilage part ready to be written into the Abaqus job."""
-
     def __init__(self, name, node_ids, xyz, bone, cart, skin):
         self.name = name
         self.node_ids = node_ids        # (n,)
         self.xyz = xyz                  # (n,3)
-        self.bone = bone                # (m,9) C3D8R [id, n1..n8] (kept for mass props only);
-                                        # None for a part taken from a job (shells only)
+        self.bone = bone                # (m,9) C3D8R, mass only; None for a job part
         self.cart = cart                # (k,9) C3D8R
         self.skin = skin                # (s,5) S4R [id, n1..n4], outward normals
         self._idx = np.zeros(node_ids.max() + 1, dtype=int)
         self._idx[node_ids] = np.arange(len(node_ids))
         self._classify()
 
-    # ------------------------------------------------------------------ helpers
     def coords(self, ids):
         return self.xyz[self._idx[np.asarray(ids)]]
 
     def _faces(self, conn):
-        """All faces of hex elements -> (eid, face_no, sorted key (k,4), ordered nodes)."""
+        """-> eid, face_no, sorted key, ordered nodes"""
         out_e, out_f, out_n = [], [], []
         for fno, loc in HEX_FACES.items():
             out_e.append(conn[:, 0])
@@ -61,7 +44,7 @@ class Part:
         return e, f, np.sort(n, axis=1), n
 
     def _canon(self):
-        """Node id -> one id per position (nodes at the same place, to 1e-4 mm, share it)."""
+        """node id -> position id (1e-4 mm)"""
         q = np.round(self.xyz / 1e-4).astype(np.int64)
         _, inv = np.unique(q, axis=0, return_inverse=True)
         c = np.zeros(self.node_ids.max() + 1, dtype=np.int64)
@@ -75,9 +58,7 @@ class Part:
             bk_u, b_cnt = np.unique(bk, axis=0, return_counts=True)
             b_bnd = bk_u[b_cnt == 1]
         else:
-            # no bone hexes (part of a hand-built job): the bone boundary is the shell skin.
-            # Faces are matched by node position, in case the shells and the cartilage do not
-            # share their nodes at the interface.
+            # job part: no bone hexes, use the shells. match by position, nodes may not be shared
             canon = self._canon()
             bn = self.skin[:, 1:]
             bk = np.sort(canon[bn], axis=1)
@@ -104,18 +85,11 @@ class Part:
         self.surface_fixes = {}
 
     def repair_articular(self):
-        """Troubleshooting only (python -m pfj fixsurface): see _clean_articular."""
         self._clean_articular()
 
-    # ------------------------------------------------------------------ surface repair
     def _clean_articular(self, fold_cos=-0.5, max_iter=20):
-        """Abaqus contact initialization rejects surfaces with 'complex intersections and/or
-        discontinuous normals'. Remove from CARTILAGEART (only from the surface; the elements
-        stay) the faces at
-          * non-manifold edges (shared by > 2 surface faces),
-          * non-manifold vertices (surface fans touching only at a node),
-          * sharp folds (normals of two faces sharing an edge differ by > 120 deg),
-        repeating until the surface is clean. These spots are at the cartilage rim."""
+        """Drop non-manifold / folded (>120 deg) faces from CARTILAGEART, elements stay.
+        abaqus contact init otherwise fails with 'complex intersections'. all at the rim."""
         row = {e: i for i, e in enumerate(self.cart[:, 0])}
         faces = [(e, fno) for fno, ids in self.cart_art.items() for e in ids]
         removed = {"non-manifold edge": 0, "non-manifold vertex": 0, "fold": 0}
@@ -188,10 +162,8 @@ class Part:
         self.surface_fixes = removed
         self.surface_fix_xyz = np.array(removed_xyz).reshape(-1, 3)
 
-    # ------------------------------------------------------------------ mass
     def mass_moments(self, rho_bone, rho_cart, shell_thickness=1.0):
-        """Moments of the whole part as Abaqus 'Query mass properties' gives them before the
-        bone solid is deleted: bone solid + cartilage + 1 mm bone shell."""
+        """bone solid + cartilage + shell, = CAE Query mass before deleting the solid"""
         P = lambda c: self.xyz[self._idx[c[:, 1:]]]
         vb = _hex_moments(P(self.bone)) if self.bone is not None else \
             closed_shell_volume_moments(P(_orient_closed(self.skin, self._canon())))
@@ -218,8 +190,7 @@ class Part:
 
 
 def _orient_closed(skin, canon):
-    """Shells (s,5) with one consistent orientation (neighbours run their common edge in
-    opposite directions), found by walking over the edges; the sign does not matter here."""
+    """consistent shell orientation (overall sign doesn't matter)"""
     q = skin[:, 1:]
     c = canon[q]
     edges = {}
@@ -251,8 +222,7 @@ def _orient_closed(skin, canon):
 
 
 def closed_shell_volume_moments(P):
-    """P (s,4,3) quads of a closed, consistently oriented surface -> volume, first moment,
-    second moment sum(x x^T dV) of the solid inside (sum of tetrahedra to a centre point)."""
+    """closed quad surface -> V, m1, m2 of the enclosed solid (tets to a centre point)"""
     c0 = P.reshape(-1, 3).mean(0)
     V, m1, m2 = 0.0, np.zeros(3), np.zeros((3, 3))
     for tri in ((0, 1, 2), (0, 2, 3)):
@@ -272,9 +242,7 @@ def closed_shell_volume_moments(P):
 
 
 def from_job_inp(path, name):
-    """Part `name` (femur / patella) of a hand-built Abaqus/CAE job: its cartilage hexes and
-    bone shells, node and element numbers as in the job, in the part's own coordinates (the
-    instance moves of that job are not applied: the patient's settings carry them)."""
+    """femur/patella part of a hand-built job, part coords (instance moves not applied)"""
     with open(path, encoding="latin-1") as f:
         lines = f.read().splitlines()
     starts = {}
@@ -302,7 +270,7 @@ def from_job_inp(path, name):
     used = np.isin(ids, np.concatenate([cart[:, 1:].ravel(), skin[:, 1:].ravel()]))
     part = Part(name, ids[used], xyz[used], None, cart, skin)   # without reference points
     part.source = "%s (part %s)" % (path, key[0])
-    # the articular contact surface exactly as that job has it (not rebuilt from the mesh)
+    # take CARTILAGEART from the job, don't rebuild it
     art = job_element_surface(lines[a + 1:b], "CARTILAGEART")
     if art is not None:
         bad = np.setdiff1d(np.concatenate(list(art.values())), cart[:, 0])
@@ -324,8 +292,7 @@ def _options(head):
 
 
 def job_element_surface(lines, name):
-    """{face no: element ids} of the element-based surface `name` in the .inp lines of one
-    part, or None if the part has no such surface. Elsets may use  generate  and repeat."""
+    """{face no: element ids} of surface `name`, or None"""
     kw = [i for i, l in enumerate(lines) if l.startswith("*") and not l.startswith("**")]
     kw.append(len(lines))
     elsets, rows = {}, None
@@ -356,8 +323,6 @@ def job_element_surface(lines, name):
 
 
 def load_parts(cfg):
-    """(femur, patella) of a patient: the Sculpt/Cubit meshes, or, with  mesh: from_inp: <job>
-    in pfj_case.yaml, the meshes of that (hand-built) job."""
     mo = cfg.get("mesh") or {}
     rep = bool(mo.get("repair_articular"))
     src = mo.get("from_inp")
@@ -384,7 +349,7 @@ def _hex_volume(xyz, idx, conn):
 
 
 def _make_skin(xyz, idx, bone, first_id):
-    """S4R shells on every boundary face of the bone block, normals pointing outward."""
+    """S4R on bone boundary faces, outward normals"""
     faces = np.vstack([bone[:, 1:][:, list(loc)] for loc in HEX_FACES.values()])
     owner = np.concatenate([np.arange(len(bone))] * 6)
     key = np.sort(faces, axis=1)
@@ -403,7 +368,6 @@ def _make_skin(xyz, idx, bone, first_id):
 
 
 def from_blocks(name, node_ids, xyz, hex_blocks, skin=None):
-    """hex_blocks: list of (m,9) C3D8 arrays. The larger-volume block is bone."""
     if len(hex_blocks) != 2:
         raise ValueError("%s: expected 2 volumes (bone + cartilage), found %d"
                          % (name, len(hex_blocks)))
@@ -418,7 +382,6 @@ def from_blocks(name, node_ids, xyz, hex_blocks, skin=None):
 
 
 def from_cubit_inp(path, name):
-    """Cubit 'export abaqus' file (with or without the block naming of the SOP)."""
     m = io.read_inp_mesh(path)
     ids, xyz = m["nodes"]
     hexes = [c for t, c in m["elements"].values() if t.startswith("C3D8")]
@@ -427,7 +390,7 @@ def from_cubit_inp(path, name):
         raise ValueError("%s has %d hex blocks; expected bone + cartilage" % (path, len(hexes)))
     part = from_blocks(name, ids, xyz, hexes, skin=None)
     if shells:
-        # keep Cubit's skin numbering when its 'skin block' was exported
+        # keep cubit's skin numbering if it exported one
         cubit_skin = np.vstack(shells)
         if len(cubit_skin) == len(part.skin):
             part.skin = _orient_like(part.skin, cubit_skin)
@@ -435,7 +398,6 @@ def from_cubit_inp(path, name):
 
 
 def _orient_like(mine, theirs):
-    """Use Cubit's shell element ids and node order (same faces, verified by node keys)."""
     k1 = np.sort(mine[:, 1:], axis=1)
     k2 = np.sort(theirs[:, 1:], axis=1)
     o1 = np.lexsort(k1.T[::-1])
@@ -459,7 +421,6 @@ def _open_netcdf(path):
 
 
 def from_exodus(path, name):
-    """Sculpt/epu Exodus II file (.e) -> Part. No Cubit needed."""
     ds = _open_netcdf(path)
     xyz = np.column_stack([np.array(ds.variables[v][:], dtype=float)
                            for v in ("coordx", "coordy", "coordz")]) \

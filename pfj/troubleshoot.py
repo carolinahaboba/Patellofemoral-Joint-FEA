@@ -1,21 +1,6 @@
-"""Troubleshooting tools for models that fail in Abaqus. NOT part of the normal run: they are
-only used through their own commands, when a job fails (see docs/TROUBLESHOOTING.md).
-
-  fix-condyles      problem 1: excessively distorted femoral cartilage elements where the
-                    condyles touch the tibial plane -> smooth the femoral cartilage STL there
-  fix-pfcartilage   problem 2: excessively distorted elements between patellar and femoral
-                    cartilage -> smooth the patellar cartilage STL and the trochlear part of
-                    the femoral cartilage STL
-  fix-penetration   problem 3: patellar cartilage already inside the femoral cartilage at
-                    the start -> move the patella anteriorly until it is just out
-
-Problems 1 and 2 come from a cartilage surface that is not smooth enough (segmentation
-steps, ridges, small bumps): Sculpt then makes badly shaped hexahedra there, and those
-elements collapse when they are squeezed in contact. The fix is applied to the geometry
-(STL), the original STL is kept in <patient folder>/troubleshoot_backup/, and the patient is then
-meshed again (sculpt) and rebuilt. Only the articular side of the cartilage is smoothed: the
-cartilage-bone side is left exactly where it is.
-"""
+"""Fixes for failed jobs (fix-condyles, fix-pfcartilage, fix-penetration).
+1/2: rough cartilage STL -> bad Sculpt hexes -> smooth articular side, originals in troubleshoot_backup/.
+3: patella starts inside femoral cartilage -> move it anteriorly."""
 import json
 import os
 import shutil
@@ -29,7 +14,6 @@ from . import io, mesh
 BACKUP = "troubleshoot_backup"
 
 
-# --------------------------------------------------------------------------- helpers
 def _axes(cfg):
     """Femur axes from a previous build (pfj_meta.json), else the scan axes (LPS)."""
     for var in [cfg.get("variant") or "NoTTO", "NoTTO"]:
@@ -104,8 +88,7 @@ def _articular_only(cart_nodes, bone_stl, keep_mm=0.5):
 
 
 def hex_quality(part, region_xyz=None, radius=None):
-    """Minimum scaled Jacobian of each cartilage hex (1 = perfect cube, <0.2 = poor,
-    <=0 = inverted). Optionally only the elements near region_xyz."""
+    """min scaled Jacobian per cartilage hex (1 cube, <0.2 poor, <=0 inverted)"""
     X = part.xyz[part._idx[part.cart[:, 1:]]]                     # (m,8,3)
     nb = {0: (1, 3, 4), 1: (2, 0, 5), 2: (3, 1, 6), 3: (0, 2, 7),
           4: (7, 5, 0), 5: (4, 6, 1), 6: (5, 7, 2), 7: (6, 4, 3)}
@@ -134,7 +117,6 @@ def _report_quality(label, q, cen):
 
 
 def _smooth_stl(cfg, key, core_fn, iterations, label):
-    """Smooth one cartilage STL where core_fn(nodes) is True (articular side only)."""
     f = cfg["files"]
     path = f[key]
     bone_key = key.replace("_cart_", "_bone_")
@@ -172,10 +154,9 @@ Before `run`, check qc_model.png. To undo: copy the files in %(backup)s back int
 patient folder (overwrite), then sculpt / build again."""
 
 
-# --------------------------------------------------------------------------- problem 1
+# problem 1
 def fix_condyles(cfg, depth=8.0, iterations=10, check_only=False):
-    """Distal femoral condyles (where the tibial plane pushes): the lowest `depth` mm of the
-    femoral cartilage along the femur z axis."""
+    """smooth the lowest `depth` mm of femoral cartilage (along femur z)"""
     ax, _ = _axes(cfg)
     z = ax["z"]
     parts = _load_parts(cfg, ("femur",))
@@ -195,10 +176,9 @@ def fix_condyles(cfg, depth=8.0, iterations=10, check_only=False):
                          "backup": os.path.join(cfg["case_dir"], BACKUP)})
 
 
-# --------------------------------------------------------------------------- problem 2
+# problem 2
 def fix_pfcartilage(cfg, iterations=10, femur_region="trochlea", check_only=False):
-    """Patellar cartilage (whole articular side) + femoral cartilage of the trochlea (the
-    part in front of the epicondyle line, where the patella slides from 0 to 90 deg)."""
+    """whole patellar cartilage + trochlea (anterior of the epicondyle line)"""
     ax, origin = _axes(cfg)
     y = ax["y"]
     parts = _load_parts(cfg)
@@ -225,7 +205,7 @@ def fix_pfcartilage(cfg, iterations=10, femur_region="trochlea", check_only=Fals
                          "backup": os.path.join(cfg["case_dir"], BACKUP)})
 
 
-# --------------------------------------------------------------------------- problem 3
+# problem 3
 def _art_faces(part, with_owner=False):
     row = {e: i for i, e in enumerate(part.cart[:, 0])}
     F, own = [], []
@@ -237,8 +217,7 @@ def _art_faces(part, with_owner=False):
 
 
 def penetration(fem, pat, shift=np.zeros(3), search=4.0):
-    """Signed distance (mm) of the patellar articular nodes to the femoral articular surface
-    (negative = inside the femoral cartilage). Only nodes facing the femur are checked."""
+    """signed dist (mm) patellar articular nodes -> femoral surface, <0 = inside"""
     Ff, own = _art_faces(fem, with_owner=True)
     Q = fem.xyz[fem._idx[Ff]]
     cen = Q.mean(1)
@@ -255,9 +234,7 @@ def penetration(fem, pat, shift=np.zeros(3), search=4.0):
 
 
 def fix_penetration(cfg, clearance=0.1, step=0.05, max_shift=5.0, check_only=False):
-    """Move the patella along the femur anterior axis (y) until no patellar articular node is
-    inside the femoral cartilage (plus `clearance` mm). Saved in pfj_case.yaml as
-    patella: translate: [x, y, z]; the next build applies it."""
+    """step patella along femur y until clear by `clearance`; result goes to patella: translate"""
     ax, _ = _axes(cfg)
     y = ax["y"]
     parts = _load_parts(cfg)
