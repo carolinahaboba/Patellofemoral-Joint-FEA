@@ -7,7 +7,6 @@ import struct
 import numpy as np
 
 
-# --------------------------------------------------------------------------- STL
 def read_stl(path):
     """Return (n_tri*3, 3) float array of triangle vertices (binary or ASCII STL)."""
     with open(path, "rb") as f:
@@ -55,12 +54,10 @@ def stl_mesh(path):
     v = read_stl(path)
     nodes, inv = np.unique(v, axis=0, return_inverse=True)
     tris = inv.reshape(-1, 3)
-    # drop degenerate triangles
     ok = (tris[:, 0] != tris[:, 1]) & (tris[:, 1] != tris[:, 2]) & (tris[:, 0] != tris[:, 2])
     return nodes, tris[ok]
 
 
-# --------------------------------------------------------------------------- Slicer points
 def read_fcsv(path):
     """All control points in one Slicer .fcsv file -> (k,3) array (file coordinates)."""
     pts = []
@@ -104,11 +101,7 @@ def read_mrk_json(path):
 
 
 def read_points_folder(folder):
-    """Read every .fcsv (or .mrk.json) in a folder (MATLAB get_pts equivalent).
-
-    Files are read in name order, NaN / all-zero rows dropped, then rows are sorted by z
-    (stable), exactly as ST.m did.
-    """
+    """get_pts from ST.m: name order, drop NaN/zero rows, stable sort by z."""
     files = sorted(glob.glob(os.path.join(folder, "*.fcsv")))
     jsons = sorted(glob.glob(os.path.join(folder, "*.json")))
     if not files and not jsons:
@@ -128,28 +121,20 @@ def read_points_any(folder):
     return np.vstack([read_fcsv(f) for f in files]) if files else np.zeros((0, 3))
 
 
-# --------------------------------------------------------------------------- .inp meshes
 def _numbers(lines):
     txt = " ".join(l.replace(",", " ") for l in lines)
     return np.array(txt.split(), dtype=float)
 
 
 def read_inp_mesh(path):
-    """Read a single-part .inp (e.g. Cubit export).
-
-    Returns dict with
-      nodes:  (ids (n,), xyz (n,3))
-      elements: {elset_name: (type, conn (m, 1+nn) int incl. element id)}
-    Only *NODE and *ELEMENT blocks are read; everything else is ignored.
-    """
+    """single-part .inp (Cubit export) -> {nodes: (ids, xyz), elements: {elset: (type, conn)}}"""
     with open(path, encoding="latin-1") as f:
         lines = f.read().splitlines()
     return mesh_from_lines(lines, path)
 
 
 def mesh_from_lines(lines, src="", skip_unknown=False):
-    """*NODE / *ELEMENT blocks of some .inp lines (see read_inp_mesh). skip_unknown: ignore
-    element types that are not hexes or shells (e.g. MASS, ROTARYI in a CAE part)."""
+    # skip_unknown: e.g. MASS / ROTARYI in a CAE part
     kw = [i for i, l in enumerate(lines) if l.startswith("*") and not l.startswith("**")]
     kw.append(len(lines))
     nodes = None
@@ -184,7 +169,6 @@ def mesh_from_lines(lines, src="", skip_unknown=False):
     return {"nodes": nodes, "elements": elements}
 
 
-# --------------------------------------------------------------------------- writers
 def fmt_ids(ids, per_line=16):
     ids = list(ids)
     out = []

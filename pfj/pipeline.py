@@ -1,4 +1,4 @@
-"""Case -> model: runs every automatic step and writes the job, QC report and plots."""
+"""case -> job, report, qc plot"""
 import json
 import os
 
@@ -171,8 +171,7 @@ def patient_label(cfg):
 
 
 def write_post_config(cfg, model, path, odb=None, out_dir="OUT"):
-    """pfj_config.py for the extraction scripts. odb / out_dir: other paths (e.g. a
-    hand-built model, for `compare`)."""
+    """pfj_config.py for the abaqus/post scripts (odb/out_dir overridden by `compare`)"""
     lateral = -landmarks.medial_dir(model["side"])
     txt = '''# -*- coding: utf-8 -*-
 """pfj_config.py -- written automatically by PFJ-FEA for case %(id)s. Edit if needed."""
@@ -293,7 +292,7 @@ def qc_plot(cfg, model, path):
         if pl.get("condyle_lows") is not None:          # where the plane touches the condyles
             for q in pl["condyle_lows"]:
                 ax.plot(q[i], q[j], "kv", ms=8)
-        # plane outline (square, 60 mm) under the femur
+        # plane outline
         R, org = pl["R"], pl["origin"]
         sq = np.array([[-40, 0, -45], [40, 0, -45], [40, 0, 45], [-40, 0, 45], [-40, 0, -45]])
         g = org + sq @ R.T

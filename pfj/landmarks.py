@@ -1,8 +1,4 @@
-"""Automatic versions of the SOP steps that were done by clicking in Abaqus/CAE:
-knee side, femur coordinate system, MPFL attachment nodes, tibial plane placement.
-
-Every automatic choice can be overridden from the case file (see docs/CASE_FILE.md).
-"""
+"""Side, femur csys, MPFL nodes, tibial plane (all overridable in the case file)."""
 import numpy as np
 
 from .geometry import unit
@@ -27,16 +23,9 @@ def medial_dir(side):
 
 def epicondyles(bone_pts, side, cart_pts=None, min_cart_dist=3.0, band=(5.0, 50.0),
                 iters=100):
-    """Medial and lateral epicondyle = the most medial and the most lateral point of the femur
-    BONE, measured horizontally (perpendicular to the scan z axis, i.e. the leg axis of a
-    knee MRI; estimating the shaft axis from the short segmented femur was less reliable):
-      * only bone surface at least `min_cart_dist` mm away from the cartilage (never on or
-        under the cartilage);
-      * only between `band` mm above the lowest point of the femoral cartilage;
-      * the medio-lateral search direction is iterated (it follows the line between the two
-        extreme points) but kept perpendicular to the long axis, so two points at different
-        heights cannot be preferred just because a slanted pair is farther apart.
-    Returns (medial, lateral)."""
+    """(medial, lateral) epicondyle: extreme bone points, measured perpendicular to scan z.
+    shaft axis from the short femur segment was worse, so just use scan z.
+    bone only >min_cart_dist from cartilage and within `band` mm above lowest cartilage."""
     c = np.asarray(bone_pts, float)
     ax = LPS_SUP
     if cart_pts is not None and len(cart_pts):
@@ -62,13 +51,8 @@ def epicondyles(bone_pts, side, cart_pts=None, min_cart_dist=3.0, band=(5.0, 50.
 
 
 def femur_csys(bone_pts, cart_pts, patella_com, side, opts):
-    """Femur coordinate system (Abaqus 'femurCSYS').
-
-    x: along the epicondylar axis, pointing to the patient's RIGHT for both knees
-       (this is what the existing models use: flexion is +VR1 for left and right knees)
-    y: from the epicondyle midpoint towards the patella centre, made orthogonal to x
-    z: x cross y (proximal)
-    """
+    """femurCSYS. x = epicondylar axis -> patient right for both knees (flexion = +VR1),
+    y = midpoint -> patella com (orthogonalised), z = x cross y."""
     med = opts.get("medial_epicondyle")
     lat = opts.get("lateral_epicondyle")
     if med is None or lat is None:
@@ -77,7 +61,6 @@ def femur_csys(bone_pts, cart_pts, patella_com, side, opts):
         med = m_auto if med is None else np.asarray(med, float)
         lat = l_auto if lat is None else np.asarray(lat, float)
     med, lat = np.asarray(med, float), np.asarray(lat, float)
-    # x always from the patient's left to the patient's right (same for L and R knees)
     x = unit(lat - med) if side == "R" else unit(med - lat)      # -> patient right
     if opts.get("x_axis") == "axial":                              # keep it in the scan's axial plane
         x = unit(np.array([x[0], x[1], 0.0]))
@@ -114,9 +97,8 @@ def _nearest_distinct(pool_xyz, pool_ids, targets):
 
 def mpfl_nodes(fem_skin_ids, fem_skin_xyz, pat_skin_ids, pat_skin_xyz, csys, patella_com, side,
                opts):
-    """Three parallel MPFL wires: femur nodes at the medial epicondyle, patella nodes on the
-    medial border at mid-height, spread along the femur z-axis. Returns list of
-    (patella_node, femur_node) pairs, ordered distal -> proximal."""
+    """MPFL wires, femur side at medial epicondyle, patella side medial border mid-height.
+    returns (patella_node, femur_node) pairs, distal -> proximal."""
     n = int(opts.get("n_wires", 3))
     spacing = float(opts.get("spacing", 1.75))
     z = csys["z"]
@@ -139,14 +121,9 @@ def mpfl_nodes(fem_skin_ids, fem_skin_xyz, pat_skin_ids, pat_skin_xyz, csys, pat
 
 
 def condyle_low_points(fem_cart_xyz, csys, normal=None, iters=10):
-    """Lowest point of the medial and of the lateral condyle cartilage (the two halves split at
-    the epicondyle midpoint), measured along -normal (start: -femur z). Iterated so that the
-    final plane is tangent to both condyles."""
+    """Lowest medial/lateral condyle cartilage points, iterated until plane touches both."""
     x, y = csys["x"], csys["y"]
-    # antero-posterior direction of the plane: the femur's anterior direction made
-    # HORIZONTAL (scan z removed). The femur y axis points to the patella centre, which
-    # sits higher than the epicondyles, so using y itself would slope the plane in the
-    # sagittal view; the plane must be level front-to-back.
+    # y points up to the patella -> drop scan z or the plane slopes sagittally
     ap = unit(np.array([y[0], y[1], 0.0]))
     side = (fem_cart_xyz - csys["origin"]) @ x
     halves = (fem_cart_xyz[side < 0], fem_cart_xyz[side >= 0])
@@ -164,15 +141,9 @@ def condyle_low_points(fem_cart_xyz, csys, normal=None, iters=10):
 
 
 def place_plane(p3, fem_cart_xyz, csys, gap=0.0, point=None, normal=None, method="condyles"):
-    """Tibial plane, touching the femoral cartilage (`gap` mm).
-      method "condyles" (default): tangent to the lowest point of the medial AND of the
-        lateral condyle cartilage; it contains the line between them and the horizontal
-        antero-posterior direction, so it is level front-to-back and tilted side-to-side only
-        by the natural height difference of the two condyles.
-      method "stm": through the 3 ST.m points (lowest cartilage points of the two x-halves),
-        moved along its normal until it touches the cartilage.
-      point + normal (validation against a hand-built model): exactly that plane.
-    Returns origin, rotation matrix (columns = local x, y, z in global), normal."""
+    """Tibial plane `gap` mm below the femoral cartilage.
+    condyles: tangent to both condyles, level A-P. stm: ST.m 3 points, shifted to touch.
+    point+normal given: used as is (validation)."""
     lows = None
     if point is not None and normal is not None:
         p3 = np.asarray([point], float)

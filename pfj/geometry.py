@@ -62,7 +62,7 @@ class ConvexBody:
         return t_lo if t_lo <= t_hi else None
 
 
-# --------------------------------------------------------------------------- mass properties
+# mass properties
 _G = 1.0 / np.sqrt(3.0)
 _GP = np.array([[a, b, c] for a in (-_G, _G) for b in (-_G, _G) for c in (-_G, _G)])
 _NAT = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
@@ -108,11 +108,8 @@ def shell_moments(P):
 
 
 def mass_properties(parts):
-    """parts: list of (density, (V, m1, m2)) -> mass, centre of mass, inertia tensor about COM.
-
-    The inertia tensor I uses the Abaqus convention I12 = -integral(x y dm) etc., i.e. the
-    numbers you get from Query > Mass properties (Ixy entered as I[0,1]).
-    """
+    """parts: [(density, (V, m1, m2))] -> mass, com, inertia about com.
+    Abaqus sign convention (I12 = -int(x y dm)), same as Query > Mass properties."""
     M = sum(r * V for r, (V, _, _) in parts)
     c = sum(r * m1 for r, (_, m1, _) in parts) / M
     J = sum(r * m2 for r, (_, _, m2) in parts) - M * np.outer(c, c)

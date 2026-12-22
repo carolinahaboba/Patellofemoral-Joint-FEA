@@ -1,4 +1,4 @@
-"""Case file (pfj_case.yaml) handling: defaults, auto-discovery of the input files."""
+"""pfj_case.yaml: defaults + input auto-discovery."""
 import copy
 import glob
 import os
@@ -109,17 +109,7 @@ DEFAULTS = {
     "abaqus": {
         "command": "abq2024",
         "cpus": 18,
-        # ---------------------------------------------------------------------------------
-        # PRECISION OF THE ABAQUS/EXPLICIT RUN  (see README.md, section 3.5)
-        #   True  = double precision (abq2024 ... double=both), the PFJ-FEA default: rounding
-        #           errors do not add up over the many time increments, and a knee close to
-        #           an instability does not fail on rounding alone; about 20-50 % slower
-        #   False = single precision (the Abaqus/Explicit default): faster, smaller .odb
-        # Change it per patient in its pfj_case.yaml (see README.md):
-        #   abaqus:
-        #     double_precision: false
-        # The line below is only the default for patients that do not set it.
-        # ---------------------------------------------------------------------------------
+        # double=both: ~20-50% slower but borderline knees don't die on rounding
         "double_precision": True,
     },
     # model variants: which ones to build/run/analyse, and what each one changes
@@ -173,8 +163,7 @@ def _scalar(v):
 
 
 def simple_yaml(text):
-    """Small subset of YAML (nested 'key: value' maps, inline [lists], # comments),
-    used when PyYAML is not installed."""
+    """fallback when PyYAML isn't installed: nested maps, inline lists, comments"""
     root = {}
     stack = [(-1, root)]
     for raw in text.splitlines():
@@ -241,14 +230,12 @@ def _find_one(case_dir, patterns, what, required=True):
 
 
 def _stl_re(suf):
-    """'FEM-B' -> regex for the STL names that are accepted: 123_FEM-B.stl, 123_FEMB.stl,
-    123_FEM_B.stl, and the same with the knee side at the end (123_FEMB_L.stl)."""
+    # FEM-B / FEMB / FEM_B, optional _L/_R
     part, letter = suf.split("-")
     return re.compile(r"(^|[_\-\s])%s[-_\s]?%s([_\-\s]?([LR]))?\.stl$" % (part, letter), re.I)
 
 
 def find_stl(case_dir, key, required=True):
-    """The STL of `key` (e.g. femur_bone_stl) in case_dir, or None (required=False)."""
     rx = _stl_re(STL_SUFFIX[key])
     hits = sorted(os.path.join(case_dir, x) for x in os.listdir(case_dir)
                   if rx.search(x) and os.path.isfile(os.path.join(case_dir, x)))
@@ -273,14 +260,13 @@ def resolve(cfg):
             f[key] = os.path.join(d, f[key])
         else:
             f[key] = find_stl(d, key)
-    # knee side written at the end of the STL names (123_FEMB_L.stl), if all of them agree
+    # side from 123_FEMB_L.stl if all STLs agree
     sides = set()
     for key, suf in STL_SUFFIX.items():
         m = _stl_re(suf).search(os.path.basename(f[key]))
         sides.add(m.group(3).upper() if m and m.group(3) else None)
     cfg["stl_side"] = sides.pop() if len(sides) == 1 else None
     if not cfg["id"]:
-        # patient name = what comes before _FEM-B / _FEMB (_L/_R) in the femur bone STL name
         stem = os.path.basename(f["femur_bone_stl"])
         stem = _stl_re(STL_SUFFIX["femur_bone_stl"]).sub("", stem)
         stem = re.sub(r"[^A-Za-z0-9_\-]+", "_", stem).strip("_-")
@@ -328,7 +314,6 @@ def resolve(cfg):
 
 
 def check_points(cfg):
-    """Raise a clear error if a point folder needed for the soft tissue is missing."""
     d = cfg["case_dir"]
     need = ["INFPAT", "SUPPAT", "TIBTUB", cfg["soft_tissue"]["vi_source"]]
     missing = [k for k in need if not cfg["point_dirs"].get(k)]
@@ -341,7 +326,6 @@ def check_points(cfg):
 
 
 def variant_cfg(cfg, name):
-    """Case config for one model variant: own output folder and job name."""
     if name not in cfg["variant_defs"]:
         raise KeyError("Unknown variant %r. Defined: %s" % (name, list(cfg["variant_defs"])))
     v = _merge(cfg, cfg["variant_defs"][name])
@@ -352,7 +336,7 @@ def variant_cfg(cfg, name):
 
 
 def set_case_value(case_dir, section, key, value):
-    """Set `section: key: value` (top level) in pfj_case.yaml, keeping everything else."""
+    """set section: key: value in pfj_case.yaml in place"""
     path = os.path.join(case_dir, CASE_FILE)
     lines = open(path).read().splitlines() if os.path.exists(path) else []
     top = [i for i, l in enumerate(lines) if re.match(r"^%s:\s*(#.*)?$" % re.escape(section), l)]
@@ -374,7 +358,6 @@ def set_case_value(case_dir, section, key, value):
 
 
 def save_side(case_dir, side):
-    """Write/replace 'side:' in pfj_case.yaml (keeps everything else as it is)."""
     path = os.path.join(case_dir, CASE_FILE)
     txt = open(path).read() if os.path.exists(path) else ""
     line = "side: %s          # L or R" % side
@@ -388,7 +371,6 @@ def save_side(case_dir, side):
 
 
 def write_case_template(case_dir, cfg):
-    """Write a commented pfj_case.yaml showing what was auto-detected."""
     d = cfg["case_dir"]
     rel = lambda p: os.path.relpath(p, d) if p else None
     lines = [

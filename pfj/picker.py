@@ -1,26 +1,10 @@
-"""Pick the soft-tissue landmark points on the segmentations (no MRI needed).
+"""Landmark picking on the segmentations (pyvista).
 
-    python -m pfj pick "<patient folder path>"            interactive 3D window (pyvista)
-    python -m pfj pick "<patient folder path>" --image    only save an image of the current/proposed points
+    python -m pfj pick "<case>"            interactive window, S to save
+    python -m pfj pick "<case>" --image    just a png of current/proposed points
 
-Each point set is a straight row of 4 evenly spaced points with 3 handles (two ends + the
-middle, which moves the whole row). It starts from the automatic proposal, from the MRI
-(Slicer) points of the patient folder, or from the points saved last time (asked at the start). The patellar tendon and the quadriceps membrane start and end exactly on the rows
-(soft_tissue: geometry: points) and are rebuilt every time a handle is released. Save with the S key: the points are written as
-Slicer-style .fcsv files in <patient folder>/picked_points/<SET>/, and pfj_case.yaml is pointed to
-them. The original Slicer folders are not touched; delete the `points:` lines in
-pfj_case.yaml to use them again.
-
-Proposal rules (defaults measured on hand-picked points of a validation case; all in `picking:`):
-  RF      row of 4 points, `rf_below_top` mm below the top of the femur segmentation and
-          `rf_anterior` mm in front of the femur's anterior surface; width `rf_width` mm,
-          centred on the patella (medio-laterally). Not snapped (RF is in the soft tissue).
-  INFPAT  row on the anterior surface of the patella, `infpat_above_low` mm above its lowest
-          point; width = `pat_width_frac` x patella width.
-  SUPPAT  same, `suppat_below_top` mm below the top of the patella.
-  TIBTUB  row on the anterior surface of the tibia, `tibtub_below_top` mm below the top of
-          the tibia, centred on the most anterior point (tubercle); width `tibtub_width` mm.
-Bone points land on the bone surface when released (projected along the viewing direction).
+4 points per row, 3 handles (ends + middle). Saved to picked_points/<SET>/*.fcsv,
+pfj_case.yaml repointed there. Proposal defaults from a hand-picked validation case.
 """
 import os
 
@@ -39,7 +23,6 @@ DEFAULTS = {"rf_below_top": 1.0, "rf_anterior": 13.0, "rf_width": 23.0,
 ANT = np.array([0.0, -1.0, 0.0])          # anterior in LPS scan coordinates
 
 
-# --------------------------------------------------------------------------- geometry
 def _anterior_row(V, z0, xs, slab=1.5, half=1.5):
     """Most anterior vertex of V near each (x, z0)."""
     out = []
@@ -56,7 +39,6 @@ def _anterior_row(V, z0, xs, slab=1.5, half=1.5):
 
 
 def proposals(bones, opts=None):
-    """Automatic first guess of the 4 x 4 points."""
     o = dict(DEFAULTS)
     o.update(opts or {})
     F, P, T = bones["femur"], bones["patella"], bones["tibia"]
@@ -98,7 +80,6 @@ def snap(name, p, trees):
 
 
 def build_preview(pts, bones, cfg, geometry="points"):
-    """Patellar tendon + VI from the current points (same code as the build)."""
     p = dict(cfg["soft_tissue"])
     p["vi_source"] = "RF"
     p["geometry"] = geometry
@@ -109,12 +90,7 @@ def build_preview(pts, bones, cfg, geometry="points"):
 
 
 def rows_from_points(raw, bones, cfg, what="proposed"):
-    """Rows for geometry: points from landmark points used the ST.m way (automatic proposals or
-    MRI/Slicer points): the rows sit exactly where the ST.m construction starts and ends the
-    tendon and the VI (INFPAT / TIBTUB = patella / tibia end of the tendon, SUPPAT / RF =
-    patella / proximal end of the VI), 4 points evenly spaced between the first and last
-    strand. Saving them unchanged therefore gives (nearly) the same tendon and VI as the
-    ST.m construction from those points."""
+    """rows on the ST.m strand ends, so saving unchanged ~ reproduces the ST.m tendon/VI"""
     try:
         st = build_preview(raw, bones, cfg, geometry="stm")
     except Exception as e:                    # unusual anatomy: start from the plain rows
@@ -127,28 +103,25 @@ def rows_from_points(raw, bones, cfg, what="proposed"):
         return rows
     ends = {"INFPAT": st["tendon"][:, 0], "TIBTUB": st["tendon"][:, -1],
             "SUPPAT": st["vi"][:, 0], "RF": st["vi"][:, -1]}
-    # best-fit straight row through all strand ends (closer to ST.m than first-to-last)
+    # best-fit line, closer to ST.m than first-to-last
     return {k: np.linspace(*soft_tissue.row_ends(v), 4) for k, v in ends.items()}
 
 
 def proposals_rows(bones, cfg):
-    """Automatic rows: rule-based proposals on the segmentations, turned into rows."""
     return rows_from_points(proposals(bones, cfg.get("picking")), bones, cfg)
 
 
 def mri_rows(mri, bones, cfg):
-    """Rows from the MRI (Slicer) points of the patient folder."""
     return rows_from_points(mri, bones, cfg, what="MRI")
 
 
 def auto_points(bones, cfg):
-    """Automatic points for the current geometry mode (used by the AutoPoints variant)."""
+    """for the AutoPoints variant"""
     if cfg["soft_tissue"].get("geometry", "stm") == "points":
         return proposals_rows(bones, cfg)
     return proposals(bones, cfg.get("picking"))
 
 
-# --------------------------------------------------------------------------- files
 def load_bones(cfg):
     f = cfg["files"]
     return {"femur": io.stl_points(f["femur_bone_stl"]),
@@ -177,8 +150,7 @@ def saved_points(case_dir):
 
 
 def slicer_points(case_dir):
-    """The original (Slicer) point folders RF/INFPAT/SUPPAT/TIBTUB of the case, if any (shown
-    as small dark dots for comparison)."""
+    """original Slicer points, shown as dark dots"""
     import re
     norm = lambda x: re.sub(r"[\s_\-]", "", x).upper()
     sub = {norm(x): os.path.join(case_dir, x) for x in os.listdir(case_dir)
@@ -215,7 +187,6 @@ def write_points(case_dir, pts):
     return d
 
 
-# --------------------------------------------------------------------------- display
 def _lines(arr):
     import pyvista as pv
     nT, nN, _ = arr.shape
@@ -227,7 +198,7 @@ def _lines(arr):
 
 
 def _scene(pl, M):
-    """Bones semi-transparent: the tendon/VI rows that start inside a bone stay visible."""
+    # semi-transparent so strands starting inside bone stay visible
     pl.add_mesh(M["femur"], color="#e8e2d6", opacity=0.55, smooth_shading=True)
     pl.add_mesh(M["femur_cart"], color="#8fb8c9", opacity=0.35, smooth_shading=True)
     pl.add_mesh(M["patella"], color="#e8e2d6", opacity=0.45, smooth_shading=True)
@@ -249,7 +220,6 @@ def _row_mesh(pts):
 
 
 def image(cfg, pts, path, previous=None, size=(1500, 900)):
-    """Front and side view of the point rows + tendon/VI, saved as PNG."""
     import pyvista as pv
     bones = load_bones(cfg)
     M = meshes(cfg)
@@ -284,9 +254,6 @@ def image(cfg, pts, path, previous=None, size=(1500, 900)):
 
 
 def interactive(cfg, start, previous=None, _test=False, start_label="the automatic proposal"):
-    """Each row (RF, INFPAT, SUPPAT, TIBTUB) has 3 handles: the two ends (width and
-    orientation) and the middle (moves the whole row). The 4 points of a row are always
-    evenly spaced on the straight line between its ends. Tendon/VI rebuilt on release."""
     import pyvista as pv
     bones = load_bones(cfg)
     M = meshes(cfg)
@@ -319,7 +286,7 @@ def interactive(cfg, start, previous=None, _test=False, start_label="the automat
     widgets = []
 
     def project(s, point):
-        """Row ends on a bone land on its surface along the viewing direction."""
+        # snap along the view ray
         b = BONE[s]
         if b is None:
             return np.asarray(point, float)
@@ -396,7 +363,7 @@ def interactive(cfg, start, previous=None, _test=False, start_label="the automat
                 position="upper_right", font_size=9)
     redraw()
     _camera_front(pl, bones)
-    if _test:                                    # automated test: no window
+    if _test:
         return {"plotter": pl, "widgets": widgets, "pts": pts_now, "ends": ends, "save": save,
                 "reset": reset, "moved": moved, "bones": bones}
     pl.show()
