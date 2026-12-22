@@ -1,12 +1,9 @@
-"""Read the parts and instances of an Abaqus job written by Abaqus/CAE (node positions incl.
-instance translations/rotations). Used by the soft_tissue `from_inp` option: take the
-patellar tendon and VI of an existing job instead of building them."""
+"""Parts/instances of a CAE-written .inp (for soft_tissue from_inp)."""
 import re
 
 import numpy as np
 
 
-# --------------------------------------------------------------------------- parsing
 def _rot(a, b, ang):
     k = np.asarray(b, float) - np.asarray(a, float)
     k /= np.linalg.norm(k)
@@ -16,8 +13,7 @@ def _rot(a, b, ang):
 
 
 def parse(path):
-    """Parts (nodes), instances (part, translation, rotation, cylinder surface), transform,
-    MPFL wire node pairs and some scalar settings of a CAE-written job."""
+    """parts, instances, transform, MPFL wires and a few settings of a CAE job."""
     parts, inst = {}, {}
     cur = cur_i = mode = None
     transform = None

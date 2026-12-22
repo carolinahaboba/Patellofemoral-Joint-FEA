@@ -1,10 +1,4 @@
-"""Write the complete, run-ready Abaqus/Explicit job (Job-####.inp).
-
-This reproduces everything the SOP does by hand in Abaqus/CAE (parts, renaming, copy
-objects, sections, deleting the solid bone, reference points + inertia, femur CSYS, plane,
-wires, sets, rigid bodies, general contact, steps, BCs, loads, outputs) as text, in the
-same form Abaqus/CAE writes it for a hand-built job.
-"""
+"""Job-####.inp writer, same layout CAE writes for the hand-built SOP jobs."""
 import datetime
 import re
 
@@ -44,7 +38,7 @@ def _elset(lines, name, ids, internal=False):
 
 
 def bone_part(lines, part, name, rp_label, mass, com, inertia):
-    """Femur / Patella part: cartilage hexes + bone shell skin (solid bone deleted)."""
+    """cartilage hexes + bone shell, no solid bone"""
     used = np.unique(np.concatenate([part.cart[:, 1:].ravel(), part.skin[:, 1:].ravel()]))
     lines.append("*Part, name=%s" % name)
     _nodes(lines, used, part.coords(used))
@@ -116,7 +110,7 @@ def membrane_part(lines, name, pts, n_len_elems, material, thickness):
 
 
 def _template_body(path):
-    """Everything after *End Assembly in the template: amplitudes, materials, contact props."""
+    """template lines after *End Assembly"""
     with open(path, encoding="latin-1") as f:
         txt = f.read().splitlines()
     for i, l in enumerate(txt):
@@ -126,8 +120,7 @@ def _template_body(path):
 
 
 def _set_friction(body, friction):
-    """Template lines with the *Friction value of the named interaction properties replaced
-    (validation: friction as in a hand-built job)."""
+    # validation only: friction per interaction property, as in a hand-built job
     if not friction:
         return body
     want = {str(k).upper(): v for k, v in friction.items()}
@@ -149,7 +142,6 @@ def _set_friction(body, friction):
 
 
 def write_job(path, cfg, model):
-    """model: dict produced by pipeline.build_model()."""
     cid = cfg["id"]
     side = model["side"]
     L = ["*Heading",
@@ -169,7 +161,7 @@ def write_job(path, cfg, model):
     tibia_part(L, model["tibia_nodes"], model["tibia_tris"], model["tibia_com"])
     membrane_part(L, "VI", vi, nN - 2, "QUAD_TENDON_HYPER", st["quad_thickness"])
 
-    # ------------------------------------------------------------------ assembly
+    # assembly
     pl = model["plane"]
     ax, ang = model["plane_axis_angle"]
     o = pl["origin"]
@@ -233,7 +225,7 @@ def write_job(path, cfg, model):
         v = [F(x) for x in amp["values"]]
         L += [", ".join(v[i:i + 8]) for i in range(0, len(v), 8)]
 
-    # ------------------------------------------------------------------ initial state
+    # initial state
     rps = (("fixed femur", "Femur_1.RP-Femur"), ("fixed patella", "Patella_1.RP-Patella"),
            ("fixed tibia", "Tibia_1.RP-Tibia"))
 
@@ -287,7 +279,7 @@ def write_job(path, cfg, model):
                "** FIELD OUTPUT: F-Output-1", "**", "*Output, field, variable=PRESELECT", "**",
                "** HISTORY OUTPUT: H-Output-1", "**", "*Output, history, variable=PRESELECT",
                "*End Step"]
-    # step 1: tibia translation (tibia pushed up into the femur by the 50 N load)
+    # step 1: tibia pushed up into the femur
     tib_load = ["**", "** LOADS", "**", "** Name: Load-Tibia   Type: Concentrated force",
                 "*Cload", "Tibia_1.RP-Tibia, 3, %s" % F(ld["tibia_force"])]
     tstep = int(ld.get("tibia_force_step") or 1)
