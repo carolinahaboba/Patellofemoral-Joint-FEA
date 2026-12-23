@@ -84,14 +84,6 @@ optionally, the 3D Slicer landmark folders `RF`, `INFPAT`, `SUPPAT`, `TIBTUB`.
 | `python -m pfj post "<folder>"` | contact results as CSV ([columns](docs/OUTPUT_CSV.md)) |
 | `python -m pfj all "<folder 1>" "<folder 2>" --variants NoTTO,TTO` | build + run + post, several patients and variants |
 
-* Landmarks: contact area and pressure depend on where the soft tissue is attached, so use
-  one landmark source (MRI or bones) for a whole study. Rules: [AUTOMATION_RULES](docs/AUTOMATION_RULES.md).
-* Per-patient settings (side, variants, precision, fixes) live in `pfj_case.yaml`:
-  [CASE_FILE](docs/CASE_FILE.md).
-* Failing jobs: `fixsurface`, `fix-condyles`, `fix-pfcartilage`, `fix-penetration`
-  (each with `--check-only`): [TROUBLESHOOTING](docs/TROUBLESHOOTING.md).
-* **Step-by-step procedure, every command and option: [RUNBOOK](docs/RUNBOOK.md).**
-
 ---
 
 ## Documentation
@@ -118,30 +110,6 @@ optionally, the 3D Slicer landmark folders `RF`, `INFPAT`, `SUPPAT`, `TIBTUB`.
 This repository contains code only. `.gitignore` blocks segmentation, landmark, mesh, model,
 result and image files, so patient data stays on the lab computers. The only data file is
 `pfj/data/template.inp` (materials and loading curves, no patient data).
-
-## Tests
-
-`tests/` builds complete models from a small synthetic knee (boxes, no patient data) and
-checks the geometric rules: landmark rows, epicondyles, tibial plane, cartilage surfaces, and
-the written Abaqus job. They run automatically on every push (badge at the top). To run them
-locally: `python -m pip install pytest`, then `python -m pytest tests`.
-
-## Repository layout
-```
-pfj/                Python package (no Abaqus needed)
-  pipeline.py         build: soft tissue, landmarks, assembly, QC figure, report
-  soft_tissue.py      patellar tendon + quadriceps membrane
-  mesh.py             bone / cartilage parts, surfaces, mass properties
-  landmarks.py        epicondyles, femur coordinate system, MPFL nodes, tibial plane
-  assemble.py         writes the Abaqus job
-  picker.py           3D landmark picker
-  troubleshoot.py     fix tools for failing jobs
-  io.py, inp_parts.py readers (STL, landmarks, meshes, Abaqus jobs)
-  data/template.inp   materials and loading curves
-abaqus/             Abaqus Python scripts (result extraction, .inp -> .cae)
-docs/               documentation and the workflow diagram
-tests/              automated tests on a synthetic knee
-```
 
 ## Citation
 
