@@ -16,27 +16,9 @@ MATLAB.
   <img src="docs/workflow.svg" alt="PFJ-FEA workflow: patient inputs, landmarks in 3D, hexahedral meshes, model assembly, Abaqus simulation, contact results" width="900">
 </p>
 
-**Contents:** [Highlights](#highlights) · [Verification](#verification) ·
+**Contents:** [Verification](#verification) ·
 [Requirements](#requirements) · [Usage](#usage) · [Runbook](docs/RUNBOOK.md) · [Documentation](#documentation) · [Related repositories](#related-repositories) ·
 [Contact](#contact)
-
-## Highlights
-
-* **End to end:** from segmentation (STL) to contact results (CSV) in five commands:
-  `pick`, `sculpt`, `build`, `run`, `post`.
-* **Patient-specific geometry:** hexahedral bone and cartilage meshes (Coreform Sculpt),
-  rigid bodies with their own mass and inertia, and a femur coordinate system from the bony
-  epicondyles.
-* **Soft tissue:** patellar tendon and quadriceps membrane, plus the medial patellofemoral
-  ligament (MPFL). If an MRI with good sequence quality is available, the attachment
-  landmarks can be picked on it and used directly. Otherwise they are placed on the
-  segmentations with the built-in 3D picker, so no MRI is needed.
-* **Quality control:** a QC image and a build report for every model, and plausibility
-  warnings for unusual geometry.
-* **Troubleshooting tools:** commands for the typical failures of explicit contact models
-  (pinched cartilage surfaces, distorted elements, initial penetration).
-* **Model variants:** e.g. a tibial tubercle osteotomy (TTO) model of the same knee, built
-  and run the same way.
 
 ## Verification
 
